@@ -34,6 +34,7 @@
   --accent-strong:#90caf9;
   --accent-soft:rgba(100,181,246,0.14);
   --accent-glow:rgba(100,181,246,0.22);
+  --scan-action-text:#08101f;
   --graph-stroke:rgba(117,142,167,0.10);
   --cy-bg:transparent; --cy-edge-label:#dbe5ee; --cy-edge-text-bg:#08101f;
   --cy-node-mod:#1565c0; --cy-node-sub:#512da8; --cy-node-ext:#00695c;
@@ -75,6 +76,7 @@
   --accent-strong:#1565c0;
   --accent-soft:rgba(30,136,229,0.10);
   --accent-glow:rgba(30,136,229,0.18);
+  --scan-action-text:#ffffff;
   --graph-stroke:rgba(208,220,231,0.18);
   --cy-bg:transparent; --cy-edge-label:#31455f; --cy-edge-text-bg:#ffffff;
   --cy-node-mod:#ef5350; --cy-node-sub:#f57c4d; --cy-node-ext:#ad4258;
@@ -109,7 +111,7 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
   width:min(350px,calc(100vw - var(--sidebar-w) - 32px));
   max-width:calc(100vw - var(--sidebar-w) - 32px);
   animation:barIn 360ms ease}
-.brand-block{display:flex;flex-direction:column;gap:4px;min-width:0}
+.brand-block{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;width:100%;min-width:0}
 .brand-kicker{font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
 .brand-title{font-size:20px;line-height:.98;font-weight:700;letter-spacing:-.04em;overflow-wrap:anywhere}
 .brand-copy{display:none}
@@ -125,8 +127,8 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
 .appbar-slider label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .appbar-slider input[type=range]{flex:1;min-width:76px}
 .appbar-slider-value{min-width:38px;text-align:right;font-size:11px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
-.app-btn,.btn,.tab,.lbtn,.tbtn,.hbtn{font-family:inherit}
-.app-btn,.btn,.tab,.lbtn,.tbtn{
+.app-btn,.btn,.tab,.lbtn,.tbtn,.hbtn,.scan-launch{font-family:inherit}
+.app-btn,.btn,.tab,.lbtn,.tbtn,.scan-launch{
   border:1px solid var(--input-border);background:var(--surface-raised);color:var(--text);
   border-radius:12px;cursor:pointer;transition:background 140ms,border-color 140ms,color 140ms,opacity 140ms
 }
@@ -135,6 +137,10 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
 .app-btn.on{border-color:var(--gold-border2);background:var(--gold-soft);color:var(--gold)}
 .app-btn.focus-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
 .app-btn.mobile-only{display:none}
+.scan-launch{min-height:44px;padding:9px 14px;border-color:transparent;background:var(--accent-strong);
+  color:var(--scan-action-text);font-size:13px;font-weight:700;line-height:1.2;transition:filter 140ms ease}
+.scan-launch:hover{filter:brightness(.9)}
+.scan-launch:focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
 .control-rail{position:absolute;top:18px;right:18px;display:flex;flex-direction:column;gap:12px;z-index:5;
   width:min(264px,calc(100vw - 36px))}
 .rail-panel{padding:12px;border-radius:16px;border:1px solid var(--panel-border);background:var(--panel-bg-soft);
@@ -488,6 +494,8 @@ body.performance-mode[data-theme="light"]{
     <header class="appbar" id="appbar">
       <div class="brand-block">
         <h1 class="brand-title">FortGraph</h1>
+        <button class="scan-launch" id="scan-launch" type="button" aria-haspopup="dialog" aria-controls="source-scan-dialog"
+          onclick="sourceScanDialog.showModal()">Scan Fortran sources</button>
       </div>
       <div class="appbar-meta" id="appbar-meta"></div>
       <div class="appbar-actions">
@@ -505,7 +513,7 @@ body.performance-mode[data-theme="light"]{
       <div class="stage-empty-copy">
         <div class="stage-empty-kicker">Graph Empty</div>
         <div class="stage-empty-title">Start with Fortran source or graph JSON.</div>
-        <div class="stage-empty-body">Use <code>Build</code> to scan a project, import a graph, or create nodes.</div>
+        <div class="stage-empty-body">Choose <code>Scan Fortran sources</code> above or import a graph from <code>Build</code>.</div>
       </div>
     </div>
     <div class="control-rail" id="toolbar"></div>

@@ -172,19 +172,20 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
         terminate() { this.terminated = true; }
       };
       document.getElementById('tab-build').click();
-      const launchScan = [...document.querySelectorAll('#panel button')]
+      const sidebarScan = [...document.querySelectorAll('#panel button')]
         .find(button => button.textContent === 'Scan Fortran sources');
       const folderInput = document.getElementById('source-folder');
       const source = new window.File(['program main\nend program'], 'main.F90');
       Object.defineProperty(source, 'webkitRelativePath', { value: 'browser-sample/src/main.F90' });
       Object.defineProperty(folderInput, 'files', { value: [source, new window.File([], 'README.md')] });
-      const startScan = () => {
-        launchScan.click();
+      const startScan = launcher => {
+        launcher.click();
+        assert.equal(dialog.open, true);
         folderInput.dispatchEvent(new window.Event('change', { bubbles: true }));
         document.getElementById('source-infer-functions').click();
         document.getElementById('source-scan-submit').click();
       };
-      startScan();
+      startScan(document.getElementById('scan-launch'));
       assert.equal(scan.request.id, 'browser-sample');
       assert.equal(scan.request.files.length, 1);
       assert.equal(scan.request.files[0].path, 'src/main.F90');
@@ -194,7 +195,7 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       const result = { json: JSON.stringify({ ...sample, projectId: 'browser-sample' }) };
       scan.onmessage({ data: result });
       assert.equal(document.getElementById('source-scan-result').hidden, true);
-      startScan();
+      startScan(sidebarScan);
       scan.onmessage({ data: result });
       assert.equal(document.getElementById('source-scan-result').hidden, false);
       document.getElementById('source-open-graph').click();
