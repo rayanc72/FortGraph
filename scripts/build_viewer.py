@@ -2,6 +2,7 @@
 """Build the standalone FortGraph HTML from the local viewer and vendored libraries."""
 
 import argparse
+import json
 from pathlib import Path
 import re
 
@@ -9,6 +10,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = re.compile(r'<script src="((?:vendor|viewer)/[^"]+)"></script>')
 SCRIPT_END = re.compile(r"</script", re.IGNORECASE)
+SCAN_BUNDLE = '<script type="application/json" id="source-scan-bundle">'
 
 
 def standalone_html():
@@ -24,7 +26,14 @@ def standalone_html():
         path.name + "\n" + path.read_text(encoding="utf-8").strip()
         for path in sorted((ROOT / "vendor").glob("*.LICENSE"))
     )
-    return SCRIPTS.sub(inline, page).replace("</body>", f"<!--\n{licenses}\n-->\n</body>")
+    scan_bundle = {
+        "worker": (ROOT / "viewer" / "source-worker.js").read_text(encoding="utf-8"),
+        "parser": (ROOT / "fortran_to_workflow.py").read_text(encoding="utf-8"),
+    }
+    serialized = json.dumps(scan_bundle).replace("<", r"\u003c")
+    return (SCRIPTS.sub(inline, page)
+            .replace(SCAN_BUNDLE, SCAN_BUNDLE + serialized)
+            .replace("</body>", f"<!--\n{licenses}\n-->\n</body>"))
 
 
 def main():

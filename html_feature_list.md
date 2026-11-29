@@ -1,5 +1,33 @@
 # FortGraph viewer guide
 
+## Scan Fortran sources
+
+The optional browser scanner converts source files to graph JSON and can
+open the result in the same workspace. [Open the scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
+
+1. Choose **Build → Scan Fortran sources** in FortGraph.
+2. Choose a project folder or select individual Fortran files. A folder scan
+   includes subdirectories and preserves paths relative to the selected folder.
+3. Set a project ID, choose any analysis options, and click **Convert to JSON**.
+4. Choose **Open in viewer** to explore the graph or **Download JSON** to save
+   it for later. To update an existing scan in the viewer, reuse its project ID
+   and select **Refresh the matching project** before opening it.
+
+The scan reads files on your device and downloads its Python runtime from
+jsDelivr when you click **Convert to JSON**. Use the [CLI](docs/parser.md) to
+scan offline. Both scanners accept build-specific inputs such as generated or
+compiler-preprocessed sources. [See the scanner screenshot](assets/source-scanner.png)
+
+To try the browser scanner from a checkout, serve the repo from its root:
+
+```bash
+python3 -m http.server --bind 127.0.0.1 8000
+```
+
+Open [the local scanner](http://127.0.0.1:8000/FortGraph.html?scan). You can also
+serve the standalone build at `/dist/FortGraph.html?scan`. Open the HTML
+directly from disk to import and explore JSON offline.
+
 ## Load a graph
 
 Open FortGraph in a desktop browser and choose **Build → Import JSON**. Start

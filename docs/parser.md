@@ -2,6 +2,8 @@
 
 The CLI turns Fortran source files into v3 graph JSON. It uses Python 3.10 or
 later and the standard library. The viewer reads v2 and v3 graph files.
+The optional browser scanner uses the same parser and exposes the options for
+inferred calls and intrinsic modules. [Scanner guide](../html_feature_list.md#scan-fortran-sources)
 
 ```text
 python3 fortran_to_workflow.py INPUT [INPUT ...] [OPTIONS]

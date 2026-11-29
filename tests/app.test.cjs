@@ -151,6 +151,56 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       assert.equal(incoming.querySelectorAll('.relation-item').length, 50);
       incoming.querySelector('[data-rel-page="1"]').click();
       assert.match(incoming.querySelector('.relation-node').textContent, /caller_50/);
+
+      const bundle = JSON.parse(document.getElementById('source-scan-bundle').textContent);
+      assert.equal(bundle.parser, readFileSync(path.join(root, 'fortran_to_workflow.py'), 'utf8'));
+      assert.equal(bundle.worker, readFileSync(path.join(root, 'viewer/source-worker.js'), 'utf8'));
+
+      const dialog = document.getElementById('source-scan-dialog');
+      dialog.showModal = () => { dialog.open = true; };
+      dialog.close = () => { dialog.open = false; dialog.dispatchEvent(new window.Event('close')); };
+      window.URL.createObjectURL = () => 'blob:worker';
+      window.URL.revokeObjectURL = () => {};
+      let scan;
+      window.Worker = class {
+        constructor(url, options) {
+          assert.equal(url, 'blob:worker');
+          assert.equal(options.type, 'module');
+          scan = this;
+        }
+        postMessage(data) { this.request = data; }
+        terminate() { this.terminated = true; }
+      };
+      document.getElementById('tab-build').click();
+      const launchScan = [...document.querySelectorAll('#panel button')]
+        .find(button => button.textContent === 'Scan Fortran sources');
+      const folderInput = document.getElementById('source-folder');
+      const source = new window.File(['program main\nend program'], 'main.F90');
+      Object.defineProperty(source, 'webkitRelativePath', { value: 'browser-sample/src/main.F90' });
+      Object.defineProperty(folderInput, 'files', { value: [source, new window.File([], 'README.md')] });
+      const startScan = () => {
+        launchScan.click();
+        folderInput.dispatchEvent(new window.Event('change', { bubbles: true }));
+        document.getElementById('source-infer-functions').click();
+        document.getElementById('source-scan-submit').click();
+      };
+      startScan();
+      assert.equal(scan.request.id, 'browser-sample');
+      assert.equal(scan.request.files.length, 1);
+      assert.equal(scan.request.files[0].path, 'src/main.F90');
+      assert.equal(scan.request.inferFunctions, true);
+      document.getElementById('source-scan-close').click();
+      assert.equal(scan.terminated, true);
+      const result = { json: JSON.stringify({ ...sample, projectId: 'browser-sample' }) };
+      scan.onmessage({ data: result });
+      assert.equal(document.getElementById('source-scan-result').hidden, true);
+      startScan();
+      scan.onmessage({ data: result });
+      assert.equal(document.getElementById('source-scan-result').hidden, false);
+      document.getElementById('source-open-graph').click();
+      assert.equal(dialog.open, false);
+      assert.equal(document.activeElement.id, 'node-search');
+      assert.equal(window.eval("state.customNodes.filter(node => node.data.origin === 'project:browser-sample').length"), 6);
       assert.deepEqual(errors, []);
     } finally {
       window.eval('cy?.destroy()');

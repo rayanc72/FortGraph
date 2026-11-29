@@ -4,9 +4,17 @@ FortGraph turns Fortran source into an interactive dependency graph. Follow a
 routine to its callers, trace a module into its submodules, and inspect the
 source locations behind a dependency.
 
-[Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) · [Download v1.0.0](https://github.com/rayanc72/FortGraph/releases/tag/v1.0.0) · [Sample graph](https://raw.githubusercontent.com/rayanc72/FortGraph/main/examples/basic/sample_project.json) · [Viewer guide](html_feature_list.md) · [Changelog](CHANGELOG.md)
+[Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) · [Scan Fortran sources](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Sample graph](https://raw.githubusercontent.com/rayanc72/FortGraph/main/examples/basic/sample_project.json) · [Screenshots](#screenshots) · [Viewer guide](html_feature_list.md) · [Changelog](CHANGELOG.md) · [Release](https://github.com/rayanc72/FortGraph/releases/tag/v1.0.0)
 
-![FortGraph highlights the two-call path from main through run_simulation to print_square.](assets/trace-preview.png)
+## Optional browser scanner
+
+Choose a Fortran project folder or individual source files and click **Convert
+to JSON**. Then choose **Open in viewer** to jump straight into the graph or
+**Download JSON** to save it.
+
+The scanner uses the same parser as the CLI. Source files stay on your device,
+and the Python runtime downloads from jsDelivr when you start a scan.
+[Open the scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Scanner guide](html_feature_list.md#scan-fortran-sources)
 
 ## Try the sample
 
@@ -16,7 +24,7 @@ source locations behind a dependency.
    **Find path**. In **Browse**, select `math_utils::print_square`. FortGraph
    highlights the route through `simulation::run_simulation`.
 
-## Scan your own project
+## Scan from the command line
 
 The parser uses Python 3.10 or later and the standard library. From a FortGraph
 checkout, scan a source directory recursively:
@@ -41,7 +49,8 @@ and Quick Jump entries for symbols that remain.
 ## Use it offline
 
 Download [the standalone HTML](https://github.com/rayanc72/FortGraph/releases/download/v1.0.0/FortGraph.html)
-and open it in a desktop browser. To build the same file from a checkout, run:
+and open it in a desktop browser. To build a standalone copy from the current
+checkout, run:
 
 ```bash
 python3 scripts/build_viewer.py
@@ -60,6 +69,34 @@ The build writes `dist/FortGraph.html`. You can also open the checkout's
 The stdlib graph includes 124 submodules. Both graphs were explored in desktop
 Chrome. See the [changelog](CHANGELOG.md#measured-improvements) for the build
 configurations and before-and-after measurements.
+
+## Screenshots
+
+Select an image to view it full size.
+
+| Browser scanner | Tracing a call path |
+| :---: | :---: |
+| [![A completed scan with JSON download and direct viewer import](assets/source-scanner.png)](assets/source-scanner.png) | [![A highlighted call path from main through run_simulation to print_square](assets/trace-preview.png)](assets/trace-preview.png) |
+
+| Dark theme | Light theme |
+| :---: | :---: |
+| [![FortGraph in dark theme](assets/dark_theme.png)](assets/dark_theme.png) | [![FortGraph in light theme](assets/light_theme.png)](assets/light_theme.png) |
+
+| Inspect and add notes | Browse |
+| :---: | :---: |
+| [![Inspecting a node and editing its notes](assets/inspect_and_note.png)](assets/inspect_and_note.png) | [![Browsing modules and procedures](assets/browse.png)](assets/browse.png) |
+
+| Minimal display in dark theme | Minimal display in light theme |
+| :---: | :---: |
+| [![Minimal display in dark theme](assets/minimal_dark.png)](assets/minimal_dark.png) | [![Minimal display in light theme](assets/light_minimal.png)](assets/light_minimal.png) |
+
+| Highlighted nodes | Focus mode |
+| :---: | :---: |
+| [![Highlighted nodes in the workspace](assets/highlight.png)](assets/highlight.png) | [![Focus mode with the sidebar collapsed](assets/minimal_light_w_focus.png)](assets/minimal_light_w_focus.png) |
+
+**Large graph overview**
+
+[![A large FortGraph workspace in light theme](assets/light_theme_large.png)](assets/light_theme_large.png)
 
 ## Contributing
 

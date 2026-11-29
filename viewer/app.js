@@ -155,6 +155,7 @@ function clearPath() { pathSet.clear(); applyHighlight(); renderSidebar(); }
 
 // ── Keyboard shortcuts ────────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
+  if (sourceScanDialog.open) return;
   const tag = document.activeElement?.tagName;
   const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
@@ -1007,6 +1008,9 @@ function renderPicker(id, label) {
 function renderBuildTab(){
   return `
 <section class="panel-section">
+  <button class="btn btn-primary btn-full" type="button" onclick="sourceScanDialog.showModal()">Scan Fortran sources</button>
+</section>
+<section class="panel-section">
   <div class="section-head"><div class="section-title">Create nodes</div></div>
   <label class="lbl" for="mod-inp">Module</label>
   <div class="row">
@@ -1146,18 +1150,20 @@ function exportJSON() {
   dl(JSON.stringify(model.exportGraph(state), null, 2), 'fortran-deps.json', 'application/json');
   showMsg('export-msg', 'Saved fortran-deps.json', true);
 }
+function importGraphData(data, refresh = false) {
+  const graph = model.readGraph(data);
+  const outcome = model.mergeGraph(state, graph, { refresh });
+  if (!applyState(outcome.state)) return null;
+  fitGraphToViewport();
+  return `${refresh ? 'Refreshed' : 'Imported'} graph. Added ${outcome.addedNodes} node(s) and ${outcome.addedEdges} relationship(s), matched ${outcome.matchedNodes} node(s).`
+    + (outcome.removedNodes ? ` Removed ${outcome.removedNodes} obsolete node(s).` : '')
+    + (outcome.warnings.length ? ` ${outcome.warnings.join(' ')}` : '');
+}
 async function importJSONFile(file, refresh = false) {
   if (!file) return;
   try {
-    const graph = model.readGraph(JSON.parse(await file.text()));
-    const outcome = model.mergeGraph(state, graph, { refresh });
-    if (applyState(outcome.state)) {
-      fitGraphToViewport();
-      const message = `${refresh ? 'Refreshed' : 'Imported'} graph. Added ${outcome.addedNodes} node(s) and ${outcome.addedEdges} relationship(s), matched ${outcome.matchedNodes} node(s).`
-        + (outcome.removedNodes ? ` Removed ${outcome.removedNodes} obsolete node(s).` : '')
-        + (outcome.warnings.length ? ` ${outcome.warnings.join(' ')}` : '');
-      showMsg('export-msg', message, true);
-    }
+    const message = importGraphData(JSON.parse(await file.text()), refresh);
+    if (message) showMsg('export-msg', message, true);
   } catch (error) {
     showMsg('export-msg', 'Import failed: ' + error.message);
   }
@@ -1630,3 +1636,4 @@ applyTheme(theme);
 toggleSidebar(false);
 applySidebarCollapsed();
 setTimeout(()=>fitGraphToViewport(),200);
+if (new URLSearchParams(location.search).has('scan')) sourceScanDialog.showModal();

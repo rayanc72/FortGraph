@@ -219,6 +219,23 @@ textarea.fi{resize:vertical;min-height:84px}
 .btn-warn:hover{border-color:var(--gold);background:var(--gold-soft);color:var(--gold)}
 .btn-danger{color:var(--text)}
 .btn-danger:hover{border-color:var(--red);background:var(--red-soft);color:var(--red)}
+.btn-primary{background:var(--accent-soft);border-color:var(--item-sel-border);color:var(--text)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.scan-dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:20px;
+  border:1px solid var(--panel-border-strong);border-radius:18px;background:var(--panel-bg);color:var(--text);
+  box-shadow:0 18px 48px rgba(2,6,23,.26);backdrop-filter:blur(12px);overflow:auto}
+.scan-dialog::backdrop{background:rgba(2,6,23,.5)}
+.scan-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.scan-head h2{font-size:20px;letter-spacing:-.02em;line-height:1.15}
+.scan-dialog fieldset{min-width:0;border:0}
+.scan-dialog .fi{display:block;width:100%;margin:4px 0 10px}
+.scan-choices{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.scan-copy{font-size:12px;line-height:1.45;color:var(--muted-strong);overflow-wrap:anywhere;margin-bottom:12px}
+.scan-copy a{color:var(--accent-strong)}
+.scan-option{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px}
+.scan-option input{accent-color:var(--accent)}
+.scan-feedback{min-height:1.4em;margin:10px 0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.scan-feedback[data-error]{color:var(--red)}
 .msg{margin-top:8px;padding:9px 10px;border-radius:12px;background:var(--accent-soft);color:var(--accent-strong);
   font-size:11px;line-height:1.55;white-space:pre-wrap}
 .msg.ok{background:var(--green-soft);color:var(--green)}
@@ -487,8 +504,8 @@ body.performance-mode[data-theme="light"]{
     <div class="stage-empty" id="stage-empty" aria-live="polite">
       <div class="stage-empty-copy">
         <div class="stage-empty-kicker">Graph Empty</div>
-        <div class="stage-empty-title">Start by building the first node.</div>
-        <div class="stage-empty-body">Use <code>Build</code> on the right sidebar to create nodes or import a JSON with graph data.</div>
+        <div class="stage-empty-title">Start with Fortran source or graph JSON.</div>
+        <div class="stage-empty-body">Use <code>Build</code> to scan a project, import a graph, or create nodes.</div>
       </div>
     </div>
     <div class="control-rail" id="toolbar"></div>
@@ -509,8 +526,47 @@ body.performance-mode[data-theme="light"]{
   </aside>
 </div>
 
+<dialog id="source-scan-dialog" class="scan-dialog" aria-labelledby="source-scan-title">
+  <div class="scan-head">
+    <h2 id="source-scan-title">Scan Fortran sources</h2>
+    <button class="btn" type="button" id="source-scan-close">Close</button>
+  </div>
+  <p id="source-scan-requirements" class="scan-copy">The scan runs on your device. The Python runtime downloads from jsDelivr when you start a scan.</p>
+  <p id="source-scan-local-help" class="scan-copy" hidden>
+    Open the <a href="https://rayanc72.github.io/FortGraph/FortGraph.html?scan">hosted scanner</a>
+    or serve this file over localhost to scan source files. To explore an existing graph, choose
+    <strong>Build → Import JSON</strong>.
+  </p>
+  <form id="source-scan-form">
+    <fieldset>
+      <div class="scan-choices">
+        <button class="btn" type="button" id="choose-source-folder" autofocus>Choose folder</button>
+        <button class="btn" type="button" id="choose-source-files">Choose files</button>
+      </div>
+      <input id="source-folder" type="file" webkitdirectory multiple hidden/>
+      <input id="source-files" type="file" multiple hidden/>
+      <p id="source-file-summary" class="scan-copy" role="status">Choose a source folder or one or more Fortran files.</p>
+      <label class="lbl" for="source-project-id">Project ID</label>
+      <input class="fi" id="source-project-id" type="text" required aria-describedby="source-project-help"/>
+      <p class="scan-copy" id="source-project-help">Reuse this ID to refresh the same project.</p>
+      <label class="scan-option"><input type="checkbox" id="source-infer-functions"/> Infer function calls</label>
+      <label class="scan-option"><input type="checkbox" id="source-include-intrinsics"/> Include intrinsic modules</label>
+      <button class="btn btn-primary" type="submit" id="source-scan-submit" disabled>Convert to JSON</button>
+    </fieldset>
+  </form>
+  <p class="scan-feedback" id="source-scan-status" role="status"></p>
+  <div id="source-scan-result" hidden>
+    <label class="scan-option"><input type="checkbox" id="source-scan-refresh"/> Refresh the matching project</label>
+    <div class="scan-choices">
+      <button class="btn btn-primary" type="button" id="source-open-graph">Open in viewer</button>
+      <button class="btn" type="button" id="source-download-json">Download JSON</button>
+    </div>
+  </div>
+</dialog>
+<script type="application/json" id="source-scan-bundle"></script>
 <script src="viewer/model.js"></script>
 <script src="viewer/workspace.js"></script>
+<script src="viewer/source-scan.js"></script>
 <script src="viewer/app.js"></script>
 </body>
 </html>
