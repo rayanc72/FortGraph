@@ -11,7 +11,8 @@
 - In desktop Chrome, scanning **182** build-selected Fortran stdlib v0.8.1
   files produced the same graph as the CLI, including **124 submodules**,
   **11,729 nodes**, and **76,395 relationships**.
-- Restored the screenshot gallery and added a capture of a completed scan.
+- Restored the screenshot gallery and added a capture of **Scan Project**
+  and a completed scan.
   [Screenshot gallery](README.md#screenshots)
 
 ## 1.0.0 - 2026-11-29

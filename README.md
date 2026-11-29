@@ -10,10 +10,10 @@ source locations behind a dependency.
 
 ## Project Scanner
 
-Choose **Scan Project** in FortGraph to open the optional browser scanner.
-Select a Fortran folder or individual files and click **Convert to JSON**.
-Then choose **Open in viewer** to explore the graph or **Download JSON** to
-save it.
+Select **Scan Project** beside the FortGraph title to open the optional
+Project Scanner. Choose a Fortran folder or individual files and select
+**Convert to JSON**. Use **Open in viewer** to explore the graph or
+**Download JSON** to save it.
 
 The scanner uses the same parser as the CLI. Source files stay on your device,
 and the Python runtime downloads from jsDelivr when you start a scan.
@@ -77,9 +77,13 @@ configurations and before-and-after measurements.
 
 Select an image to view it full size.
 
-| Project Scanner | Tracing a call path |
+**Scan Project**
+
+[![The blue Scan Project button in the FortGraph header and Project Scanner after a completed scan](assets/source-scanner.png)](assets/source-scanner.png)
+
+| Tracing a call path | Large graph overview |
 | :---: | :---: |
-| [![A completed scan with JSON download and direct viewer import](assets/source-scanner.png)](assets/source-scanner.png) | [![A highlighted call path from main through run_simulation to print_square](assets/trace-preview.png)](assets/trace-preview.png) |
+| [![A highlighted call path from main through run_simulation to print_square](assets/trace-preview.png)](assets/trace-preview.png) | [![A large FortGraph workspace in light theme](assets/light_theme_large.png)](assets/light_theme_large.png) |
 
 | Dark theme | Light theme |
 | :---: | :---: |
@@ -96,10 +100,6 @@ Select an image to view it full size.
 | Highlighted nodes | Focus mode |
 | :---: | :---: |
 | [![Highlighted nodes in the workspace](assets/highlight.png)](assets/highlight.png) | [![Focus mode with the sidebar collapsed](assets/minimal_light_w_focus.png)](assets/minimal_light_w_focus.png) |
-
-**Large graph overview**
-
-[![A large FortGraph workspace in light theme](assets/light_theme_large.png)](assets/light_theme_large.png)
 
 ## Contributing
 

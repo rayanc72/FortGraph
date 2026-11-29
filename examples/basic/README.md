@@ -1,8 +1,9 @@
 # FortGraph sample project
 
 To convert the sample in your browser, save [the Fortran source](https://raw.githubusercontent.com/rayanc72/FortGraph/main/examples/basic/sample_project.f90).
-In the scanner, click **Choose files**, select the source, and click **Convert
-to JSON**. Choose **Open in viewer** to explore the result. [Open Project Scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
+In FortGraph, select **Scan Project** beside the title. In **Project Scanner**,
+click **Choose files**, select the source, and click **Convert to JSON**.
+Choose **Open in viewer** to explore the result. [Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html)
 
 The sample contains two modules and a program. Use the bundled
 [`sample_project.json`](sample_project.json) or regenerate it from the

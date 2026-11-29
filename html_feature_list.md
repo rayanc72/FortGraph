@@ -7,7 +7,8 @@
 The optional Project Scanner converts source files to graph JSON and can
 open the result in the same workspace. [Open Project Scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
 
-1. Choose **Scan Project** at the top of FortGraph.
+1. In FortGraph, select **Scan Project**, the button with the folder icon beside the title.
+   This opens **Project Scanner**.
 2. Choose a project folder or select individual Fortran files. A folder scan
    includes subdirectories and preserves paths relative to the selected folder.
 3. Set a project ID, choose any analysis options, and click **Convert to JSON**.
@@ -18,7 +19,7 @@ open the result in the same workspace. [Open Project Scanner](https://rayanc72.g
 The scan reads files on your device and downloads its Python runtime from
 jsDelivr when you click **Convert to JSON**. Use the [CLI](docs/parser.md) to
 scan offline. Both scanners accept build-specific inputs such as generated or
-compiler-preprocessed sources. [See the scanner screenshot](assets/source-scanner.png)
+compiler-preprocessed sources. [See Scan Project in the app](assets/source-scanner.png)
 
 To try the browser scanner from a checkout, serve the repo from its root:
 
