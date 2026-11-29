@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-11-29
 
-- **Project Scanner on GitHub Pages.** Convert a Fortran folder or
-  selected files, download v3 graph JSON, or open the graph directly. Source
-  files stay on your device, and folder scans preserve relative source paths.
+- **Project Scanner.** Select **Scan Project** beside the FortGraph title to
+  convert a Fortran folder or selected files. Download v3 graph JSON or open
+  the result directly in the viewer. Source files stay on your device, and
+  folder scans preserve relative paths. Use GitHub Pages or serve the
+  standalone viewer over localhost to scan.
   [Open Project Scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
-- Added **Scan Project** beside the FortGraph title for one-click access to the scanner.
+- Rescan with the same project ID and select **Refresh the matching project**
+  to update the graph and keep notes on matching symbols.
 - Corrected wide word spacing in the toolbar and dialogs on macOS.
 - In desktop Chrome, scanning **182** build-selected Fortran stdlib v0.8.1
   files produced the same graph as the CLI, including **124 submodules**,

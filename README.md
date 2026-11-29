@@ -4,7 +4,7 @@ FortGraph turns Fortran source into an interactive dependency graph. Follow a
 routine to its callers, trace a module into its submodules, and inspect the
 source locations behind a dependency.
 
-[Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) · [Scan Project](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Sample graph](https://raw.githubusercontent.com/rayanc72/FortGraph/main/examples/basic/sample_project.json) · [Screenshots](#screenshots) · [Viewer guide](html_feature_list.md) · [Changelog](CHANGELOG.md) · [Release](https://github.com/rayanc72/FortGraph/releases/tag/v1.0.0)
+[Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) · [Scan Project](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Sample graph](https://github.com/rayanc72/FortGraph/releases/download/v1.1.0/sample_project.json) · [Screenshots](#screenshots) · [Viewer guide](html_feature_list.md) · [Changelog](CHANGELOG.md) · [Release v1.1.0](https://github.com/rayanc72/FortGraph/releases/tag/v1.1.0)
 
 <a name="optional-browser-scanner"></a>
 
@@ -51,9 +51,9 @@ and Quick Jump entries for symbols that remain.
 
 ## Use it offline
 
-Download [the standalone HTML](https://github.com/rayanc72/FortGraph/releases/download/v1.0.0/FortGraph.html)
-and open it in a desktop browser. To build a standalone copy from the current
-checkout, run:
+Download [the standalone HTML](https://github.com/rayanc72/FortGraph/releases/download/v1.1.0/FortGraph.html)
+and open it in a desktop browser to explore graph JSON offline. To build a
+standalone copy from the current checkout, run:
 
 ```bash
 python3 scripts/build_viewer.py
@@ -61,6 +61,7 @@ python3 scripts/build_viewer.py
 
 The build writes `dist/FortGraph.html`. You can also open the checkout's
 `FortGraph.html` directly with its adjacent `viewer` and `vendor` directories.
+Browser scanning uses GitHub Pages or a local HTTP server. [Local scanner setup](html_feature_list.md#project-scanner)
 
 ## Tested on real projects
 
