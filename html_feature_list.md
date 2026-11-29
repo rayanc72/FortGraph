@@ -1,11 +1,13 @@
 # FortGraph viewer guide
 
-## Scan Fortran sources
+<a name="scan-fortran-sources"></a>
 
-The optional browser scanner converts source files to graph JSON and can
-open the result in the same workspace. [Open the scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
+## Project Scanner
 
-1. Choose **Scan Fortran sources** at the top of FortGraph.
+The optional Project Scanner converts source files to graph JSON and can
+open the result in the same workspace. [Open Project Scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
+
+1. Choose **Scan Project** at the top of FortGraph.
 2. Choose a project folder or select individual Fortran files. A folder scan
    includes subdirectories and preserves paths relative to the selected folder.
 3. Set a project ID, choose any analysis options, and click **Convert to JSON**.

@@ -173,7 +173,10 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       };
       document.getElementById('tab-build').click();
       const sidebarScan = [...document.querySelectorAll('#panel button')]
-        .find(button => button.textContent === 'Scan Fortran sources');
+        .find(button => button.textContent === 'Scan Project');
+      const headerScan = document.getElementById('scan-launch');
+      assert.equal(headerScan.textContent, sidebarScan.textContent);
+      assert.equal(document.getElementById('source-scan-title').textContent, 'Project Scanner');
       const folderInput = document.getElementById('source-folder');
       const source = new window.File(['program main\nend program'], 'main.F90');
       Object.defineProperty(source, 'webkitRelativePath', { value: 'browser-sample/src/main.F90' });
@@ -185,7 +188,7 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
         document.getElementById('source-infer-functions').click();
         document.getElementById('source-scan-submit').click();
       };
-      startScan(document.getElementById('scan-launch'));
+      startScan(headerScan);
       assert.equal(scan.request.id, 'browser-sample');
       assert.equal(scan.request.files.length, 1);
       assert.equal(scan.request.files[0].path, 'src/main.F90');

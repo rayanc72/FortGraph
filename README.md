@@ -4,17 +4,20 @@ FortGraph turns Fortran source into an interactive dependency graph. Follow a
 routine to its callers, trace a module into its submodules, and inspect the
 source locations behind a dependency.
 
-[Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) · [Scan Fortran sources](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Sample graph](https://raw.githubusercontent.com/rayanc72/FortGraph/main/examples/basic/sample_project.json) · [Screenshots](#screenshots) · [Viewer guide](html_feature_list.md) · [Changelog](CHANGELOG.md) · [Release](https://github.com/rayanc72/FortGraph/releases/tag/v1.0.0)
+[Open FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) · [Scan Project](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Sample graph](https://raw.githubusercontent.com/rayanc72/FortGraph/main/examples/basic/sample_project.json) · [Screenshots](#screenshots) · [Viewer guide](html_feature_list.md) · [Changelog](CHANGELOG.md) · [Release](https://github.com/rayanc72/FortGraph/releases/tag/v1.0.0)
 
-## Optional browser scanner
+<a name="optional-browser-scanner"></a>
 
-Choose a Fortran project folder or individual source files and click **Convert
-to JSON**. Then choose **Open in viewer** to jump straight into the graph or
-**Download JSON** to save it.
+## Project Scanner
+
+Choose **Scan Project** in FortGraph to open the optional browser scanner.
+Select a Fortran folder or individual files and click **Convert to JSON**.
+Then choose **Open in viewer** to explore the graph or **Download JSON** to
+save it.
 
 The scanner uses the same parser as the CLI. Source files stay on your device,
 and the Python runtime downloads from jsDelivr when you start a scan.
-[Open the scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Scanner guide](html_feature_list.md#scan-fortran-sources)
+[Open Project Scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan) · [Scanner guide](html_feature_list.md#project-scanner)
 
 ## Try the sample
 
@@ -74,7 +77,7 @@ configurations and before-and-after measurements.
 
 Select an image to view it full size.
 
-| Browser scanner | Tracing a call path |
+| Project Scanner | Tracing a call path |
 | :---: | :---: |
 | [![A completed scan with JSON download and direct viewer import](assets/source-scanner.png)](assets/source-scanner.png) | [![A highlighted call path from main through run_simulation to print_square](assets/trace-preview.png)](assets/trace-preview.png) |
 

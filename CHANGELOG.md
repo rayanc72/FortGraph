@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- **Optional browser scanner on GitHub Pages.** Convert a Fortran folder or
+- **Project Scanner on GitHub Pages.** Convert a Fortran folder or
   selected files, download v3 graph JSON, or open the graph directly. Source
   files stay on your device, and folder scans preserve relative source paths.
-  [Open the scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
-- Added a prominent **Scan Fortran sources** button beside the FortGraph title.
+  [Open Project Scanner](https://rayanc72.github.io/FortGraph/FortGraph.html?scan)
+- Added **Scan Project** beside the FortGraph title for one-click access to the scanner.
+- Corrected wide word spacing in the toolbar and dialogs on macOS.
 - In desktop Chrome, scanning **182** build-selected Fortran stdlib v0.8.1
   files produced the same graph as the CLI, including **124 submodules**,
   **11,729 nodes**, and **76,395 relationships**.

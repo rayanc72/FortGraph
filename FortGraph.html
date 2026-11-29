@@ -98,7 +98,7 @@ html,body{height:100%;overflow:hidden;
   background:radial-gradient(circle at top left,var(--bg-radial1),transparent 0%),
              radial-gradient(circle at bottom right,var(--bg-radial2),transparent 0%),
              var(--bg-body);
-  color:var(--text);font-family:"IBM Plex Sans","Segoe UI","Apple Color Emoji","Segoe UI Emoji",sans-serif;
+  color:var(--text);font-family:"IBM Plex Sans","Segoe UI",Arial,sans-serif;
 }
 body.sidebar-open{overflow:hidden}
 .shell{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--sidebar-w);height:100vh;transition:grid-template-columns 180ms ease}
@@ -137,9 +137,14 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
 .app-btn.on{border-color:var(--gold-border2);background:var(--gold-soft);color:var(--gold)}
 .app-btn.focus-btn.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
 .app-btn.mobile-only{display:none}
-.scan-launch{min-height:44px;padding:9px 14px;border-color:transparent;background:var(--accent-strong);
-  color:var(--scan-action-text);font-size:13px;font-weight:700;line-height:1.2;transition:filter 140ms ease}
-.scan-launch:hover{filter:brightness(.9)}
+.scan-launch{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-color:transparent;
+  border-radius:999px;background:var(--accent-strong);color:var(--scan-action-text);font-size:13px;font-weight:700;white-space:nowrap;
+  box-shadow:0 2px 8px var(--accent-glow);transition:filter 140ms ease,box-shadow 140ms ease,transform 140ms ease}
+.scan-launch-icon{position:relative;width:16px;height:11px;margin-top:3px;border:1.5px solid currentColor;border-radius:2px;flex:none}
+.scan-launch-icon::before{content:'';position:absolute;box-sizing:border-box;top:-5px;left:-1.5px;width:7px;height:4px;
+  border:1.5px solid currentColor;border-bottom:0;border-radius:2px 2px 0 0}
+@media(hover:hover){.scan-launch:hover{filter:brightness(.94);box-shadow:0 4px 12px var(--accent-glow);transform:translateY(-1px)}}
+.scan-launch:active{transform:translateY(0)}
 .scan-launch:focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
 .control-rail{position:absolute;top:18px;right:18px;display:flex;flex-direction:column;gap:12px;z-index:5;
   width:min(264px,calc(100vw - 36px))}
@@ -495,7 +500,7 @@ body.performance-mode[data-theme="light"]{
       <div class="brand-block">
         <h1 class="brand-title">FortGraph</h1>
         <button class="scan-launch" id="scan-launch" type="button" aria-haspopup="dialog" aria-controls="source-scan-dialog"
-          onclick="sourceScanDialog.showModal()">Scan Fortran sources</button>
+          onclick="sourceScanDialog.showModal()"><span class="scan-launch-icon" aria-hidden="true"></span>Scan Project</button>
       </div>
       <div class="appbar-meta" id="appbar-meta"></div>
       <div class="appbar-actions">
@@ -513,7 +518,7 @@ body.performance-mode[data-theme="light"]{
       <div class="stage-empty-copy">
         <div class="stage-empty-kicker">Graph Empty</div>
         <div class="stage-empty-title">Start with Fortran source or graph JSON.</div>
-        <div class="stage-empty-body">Choose <code>Scan Fortran sources</code> above or import a graph from <code>Build</code>.</div>
+        <div class="stage-empty-body">Choose <code>Scan Project</code> above or import a graph from <code>Build</code>.</div>
       </div>
     </div>
     <div class="control-rail" id="toolbar"></div>
@@ -536,12 +541,12 @@ body.performance-mode[data-theme="light"]{
 
 <dialog id="source-scan-dialog" class="scan-dialog" aria-labelledby="source-scan-title">
   <div class="scan-head">
-    <h2 id="source-scan-title">Scan Fortran sources</h2>
+    <h2 id="source-scan-title">Project Scanner</h2>
     <button class="btn" type="button" id="source-scan-close">Close</button>
   </div>
   <p id="source-scan-requirements" class="scan-copy">The scan runs on your device. The Python runtime downloads from jsDelivr when you start a scan.</p>
   <p id="source-scan-local-help" class="scan-copy" hidden>
-    Open the <a href="https://rayanc72.github.io/FortGraph/FortGraph.html?scan">hosted scanner</a>
+    Open the <a href="https://rayanc72.github.io/FortGraph/FortGraph.html?scan">hosted Project Scanner</a>
     or serve this file over localhost to scan source files. To explore an existing graph, choose
     <strong>Build → Import JSON</strong>.
   </p>

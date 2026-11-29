@@ -1008,7 +1008,8 @@ function renderPicker(id, label) {
 function renderBuildTab(){
   return `
 <section class="panel-section">
-  <button class="btn btn-primary btn-full" type="button" onclick="sourceScanDialog.showModal()">Scan Fortran sources</button>
+  <button class="btn btn-primary btn-full" type="button" aria-haspopup="dialog" aria-controls="source-scan-dialog"
+    onclick="sourceScanDialog.showModal()">Scan Project</button>
 </section>
 <section class="panel-section">
   <div class="section-head"><div class="section-title">Create nodes</div></div>
