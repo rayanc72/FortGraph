@@ -1,136 +1,231 @@
 {
-  "version": 2,
+  "version": 3,
+  "projectId": "sample",
   "nodes": [
     {
-      "id": "n-00001",
+      "id": "module:math_utils",
       "type": "module",
+      "kind": "module",
       "title": "math_utils",
       "parentId": null,
       "parentName": null,
       "position": {
         "x": 120,
         "y": 120
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 1
       }
     },
     {
-      "id": "n-00002",
+      "id": "module:math_utils/function:square",
       "type": "subroutine",
+      "kind": "function",
       "title": "square",
-      "parentId": "n-00001",
+      "parentId": "module:math_utils",
       "parentName": "math_utils",
       "position": {
         "x": 120,
-        "y": 340
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 6
       }
     },
     {
-      "id": "n-00003",
+      "id": "module:math_utils/subroutine:print_square",
       "type": "subroutine",
+      "kind": "subroutine",
       "title": "print_square",
-      "parentId": "n-00001",
+      "parentId": "module:math_utils",
       "parentName": "math_utils",
       "position": {
-        "x": 350,
-        "y": 340
+        "x": 410,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 13
       }
     },
     {
-      "id": "n-00004",
+      "id": "module:simulation",
       "type": "module",
+      "kind": "module",
       "title": "simulation",
       "parentId": null,
       "parentName": null,
       "position": {
-        "x": 350,
+        "x": 410,
         "y": 120
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 22
       }
     },
     {
-      "id": "n-00005",
+      "id": "module:simulation/subroutine:run_simulation",
       "type": "subroutine",
+      "kind": "subroutine",
       "title": "run_simulation",
-      "parentId": "n-00004",
+      "parentId": "module:simulation",
       "parentName": "simulation",
       "position": {
-        "x": 580,
-        "y": 340
+        "x": 700,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 28
       }
     },
     {
-      "id": "n-00006",
+      "id": "program:main",
       "type": "subroutine",
+      "kind": "program",
       "title": "main",
       "parentId": null,
       "parentName": null,
       "position": {
-        "x": 810,
-        "y": 340
+        "x": 990,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 37
       }
     }
   ],
   "edges": [
     {
-      "id": "e-00001",
-      "source": "n-00001",
-      "target": "n-00002",
+      "id": "edge:86d894f19523f7b760685100",
+      "source": "module:math_utils",
+      "target": "module:math_utils/function:square",
       "label": "contains",
-      "type": "contains"
+      "kind": "contains",
+      "type": "contains",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 6
+        }
+      ]
     },
     {
-      "id": "e-00002",
-      "source": "n-00001",
-      "target": "n-00003",
+      "id": "edge:4a501a17ad8cb0738324cad0",
+      "source": "module:math_utils",
+      "target": "module:math_utils/subroutine:print_square",
       "label": "contains",
-      "type": "contains"
+      "kind": "contains",
+      "type": "contains",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 13
+        }
+      ]
     },
     {
-      "id": "e-00003",
-      "source": "n-00004",
-      "target": "n-00005",
-      "label": "contains",
-      "type": "contains"
+      "id": "edge:84ad1cd41ca46f2b72f39df7",
+      "source": "module:simulation",
+      "target": "module:math_utils",
+      "label": "USE",
+      "kind": "uses_module",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 23
+        }
+      ]
     },
     {
-      "id": "e-00004",
-      "source": "n-00004",
-      "target": "n-00003",
+      "id": "edge:19608fa05d96aa881a9a724f",
+      "source": "module:simulation",
+      "target": "module:math_utils/subroutine:print_square",
       "label": "ONLY: print_square",
-      "type": "use"
+      "kind": "imports_symbol",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 23
+        }
+      ]
     },
     {
-      "id": "e-00005",
-      "source": "n-00003",
-      "target": "n-00001",
-      "label": "in",
-      "type": "contains"
+      "id": "edge:80a58d57e08d57f762d7894f",
+      "source": "module:simulation",
+      "target": "module:simulation/subroutine:run_simulation",
+      "label": "contains",
+      "kind": "contains",
+      "type": "contains",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 28
+        }
+      ]
     },
     {
-      "id": "e-00006",
-      "source": "n-00005",
-      "target": "n-00003",
+      "id": "edge:390d90c3fb117fab4fe45963",
+      "source": "module:simulation/subroutine:run_simulation",
+      "target": "module:math_utils/subroutine:print_square",
       "label": "CALL print_square",
-      "type": "use"
+      "kind": "calls",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 31
+        }
+      ]
     },
     {
-      "id": "e-00007",
-      "source": "n-00006",
-      "target": "n-00005",
-      "label": "ONLY: run_simulation",
-      "type": "use"
+      "id": "edge:f71b116329e76bd1f42eb728",
+      "source": "program:main",
+      "target": "module:simulation",
+      "label": "USE",
+      "kind": "uses_module",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 38
+        }
+      ]
     },
     {
-      "id": "e-00008",
-      "source": "n-00005",
-      "target": "n-00004",
-      "label": "in",
-      "type": "contains"
-    },
-    {
-      "id": "e-00009",
-      "source": "n-00006",
-      "target": "n-00005",
+      "id": "edge:b338b9ab1406edc41f938edf",
+      "source": "program:main",
+      "target": "module:simulation/subroutine:run_simulation",
       "label": "CALL run_simulation",
-      "type": "use"
+      "kind": "calls",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "id": "edge:a75aae13d73827c4b2389791",
+      "source": "program:main",
+      "target": "module:simulation/subroutine:run_simulation",
+      "label": "ONLY: run_simulation",
+      "kind": "imports_symbol",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 38
+        }
+      ]
     }
-  ]
+  ],
+  "diagnostics": []
 }

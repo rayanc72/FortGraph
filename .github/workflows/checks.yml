@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install test dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          sudo apt-get update
+          sudo apt-get install -y graphviz
+      - name: Test the parser
+        run: python3 -m unittest discover -s tests
+      - name: Test the viewer and file formats
+        run: npm test
+      - name: Build the standalone viewer
+        run: python3 scripts/build_viewer.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FortGraph-standalone
+          path: dist/FortGraph.html

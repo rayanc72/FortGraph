@@ -1,36 +1,24 @@
-# Basic FortGraph example
+# FortGraph sample project
 
-This directory contains a small Fortran project and its corresponding FortGraph JSON representation.
-
-## Files
-
-- `sample_project.f90` — short Fortran source example
-- `sample_project.json` — corresponding FortGraph dependency graph
-- `fortgraph.schema.json` — formal JSON Schema for FortGraph graph files
-
-## Generate the graph
-
-From the repository root:
+The sample contains two modules and a program. Use the bundled
+[`sample_project.json`](sample_project.json) or regenerate it from the
+repository root:
 
 ```bash
-python3 fortran_to_workflow.py \
-  examples/basic/sample_project.f90 \
-  -o examples/basic/sample_project.generated.json
+python3 fortran_to_workflow.py examples/basic/sample_project.f90 \
+  --project-id sample -o examples/basic/sample_project.generated.json
 ```
 
-Then open `FortGraph.html` and import:
+Open [FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html) or the
+local viewer and choose **Build → Import JSON**. In **Browse**, select
+`simulation::run_simulation`. Open **Inspect** to see the call to
+`math_utils::print_square` and the source location.
 
-```text
-examples/basic/sample_project.generated.json
-```
+To trace the entire call path, select `main`, choose **Calls** in **Inspect**,
+and click **Find path**. Select `math_utils::print_square` in **Browse** to
+follow the route through `simulation::run_simulation`.
 
-The generated graph should include:
+Add `--infer-functions` to the parser command to include the inferred call
+from `print_square` to `square`.
 
-- `math_utils`
-- `square`
-- `print_square`
-- `simulation`
-- `run_simulation`
-- `main`
-
-It should also include module-containment edges, `USE ... ONLY:` relationships, and direct `CALL` relationships.
+[Fortran source](sample_project.f90) · [Graph JSON schema](fortgraph.schema.json) · [Viewer guide](../../html_feature_list.md)

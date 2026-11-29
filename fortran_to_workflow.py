@@ -17,16 +17,16 @@ It recognizes:
 Examples
 --------
 Parse one file:
-    python fortran_to_workflow_json.py solver.f90 -o solver.json
+    python fortran_to_workflow.py solver.f90 -o solver.json
 
 Parse several files:
-    python fortran_to_workflow_json.py src/*.f90 -o project.json
+    python fortran_to_workflow.py src/*.f90 -o project.json
 
 Parse a source tree:
-    python fortran_to_workflow_json.py src --recursive -o project.json
+    python fortran_to_workflow.py src --recursive -o project.json
 
 Include likely function-call references:
-    python fortran_to_workflow_json.py src -r --infer-functions -o project.json
+    python fortran_to_workflow.py src -r --infer-functions -o project.json
 """
 
 ### --rayan; June 2026
@@ -34,9 +34,14 @@ Include likely function-call references:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
+import os
 import re
 import sys
+from collections import defaultdict
+from tempfile import NamedTemporaryFile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -45,8 +50,6 @@ from typing import Iterable, Sequence
 FORTRAN_SUFFIXES = {
     ".f", ".for", ".ftn", ".f77",
     ".f90", ".f95", ".f03", ".f08", ".f18",
-    ".F", ".FOR", ".FTN", ".F77",
-    ".F90", ".F95", ".F03", ".F08", ".F18",
 }
 
 INTRINSIC_MODULES = {
@@ -67,7 +70,7 @@ INTRINSIC_PROCEDURES = {
     "atomic_fetch_add", "atomic_fetch_and", "atomic_fetch_or", "atomic_fetch_xor",
     "atomic_or", "atomic_ref", "atomic_xor", "bessel_j0", "bessel_j1", "bessel_jn",
     "bessel_y0", "bessel_y1", "bessel_yn", "bge", "bgt", "bit_size", "ble", "blt",
-    "btest", "ceiling", "char", "cmplx", "command_argument_count", "conjg",
+    "btest", "c_f_pointer", "c_f_procpointer", "ceiling", "char", "cmplx", "command_argument_count", "conjg",
     "cos", "cosh", "count", "cpu_time", "cshift", "date_and_time", "dble",
     "digits", "dim", "dot_product", "dprod", "eoshift", "epsilon", "erf", "erfc",
     "erfc_scaled", "execute_command_line", "exp", "exponent", "extends_type_of",
@@ -96,65 +99,252 @@ KEYWORDS_THAT_LOOK_LIKE_CALLS = {
     "stop", "sync", "then", "where", "write",
 }
 
-MODULE_RE = re.compile(
-    r"^\s*module\s+(?!procedure\b|subroutine\b|function\b)([a-z_]\w*)\b",
-    re.IGNORECASE,
+NAME = r"[a-z][a-z0-9_]*"
+GENERIC_SPEC = rf"(?:{NAME}|(?:operator|assignment|read|write)\s*\([^()]+\))"
+PROCEDURE_PREFIX = r"pure|elemental|recursive|non_recursive|impure|module"
+TYPE_SPEC = (
+    r"(?:integer|real|complex|logical|character|double\s+precision|type|class)"
+    r"(?:\s*\((?:[^()]|\([^()]*\))*\)|\s*\*\s*\w+)?"
 )
-SUBROUTINE_RE = re.compile(
-    r"^\s*(?:(?:pure|elemental|recursive|impure|module)\s+)*"
-    r"subroutine\s+([a-z_]\w*)\b",
-    re.IGNORECASE,
+
+MODULE_RE = re.compile(rf"^module\s+({NAME})$", re.I)
+SUBMODULE_RE = re.compile(rf"^submodule\s*\(\s*({NAME})(?:\s*:\s*({NAME}))?\s*\)\s*({NAME})$", re.I)
+PROCEDURE_RE = re.compile(
+    rf"^(?:(?:{PROCEDURE_PREFIX}|{TYPE_SPEC})\s+)*(subroutine|function)\s+({NAME})"
+    rf"(?=\s*(?:\(|$|bind\b|result\b))",
+    re.I,
 )
-FUNCTION_RE = re.compile(
-    r"^\s*(?:(?:pure|elemental|recursive|impure|module)\s+)*"
-    r"(?:(?:integer|real|complex|logical|character|double\s+precision|"
-    r"type\s*\([^)]*\)|class\s*\([^)]*\))"
-    r"(?:\s*\([^)]*\)|\s*\*\s*\w+)?\s+)?"
-    r"function\s+([a-z_]\w*)\b",
-    re.IGNORECASE,
-)
-PROGRAM_RE = re.compile(r"^\s*program\s+([a-z_]\w*)\b", re.IGNORECASE)
-END_SCOPE_RE = re.compile(
-    r"^\s*end\s*(module|subroutine|function|program)\b(?:\s+([a-z_]\w*))?",
-    re.IGNORECASE,
-)
+PROGRAM_RE = re.compile(rf"^program\s+({NAME})$", re.I)
+END_SCOPE_RE = re.compile(rf"^end(?:\s*(submodule|module|subroutine|function|procedure|program)(?:\s+({NAME}))?)?$", re.I)
+INTERFACE_RE = re.compile(rf"^(?:(abstract)\s+)?interface\b(?:\s+({GENERIC_SPEC}))?$", re.I)
+END_INTERFACE_RE = re.compile(r"^end\s*interface\b", re.I)
+TYPE_DEF_RE = re.compile(rf"^type(?:(?:\s*,[^:]+)?\s*::\s*|\s+)({NAME})$", re.I)
+END_TYPE_RE = re.compile(r"^end\s*type\b", re.I)
+UNSUPPORTED_UNIT_RE = re.compile(r"^block\s*data\b", re.I)
+END_UNSUPPORTED_UNIT_RE = re.compile(r"^end\s*block\s*data\b", re.I)
 USE_RE = re.compile(
-    r"^\s*use\b"
-    r"(?:\s*,\s*(?:intrinsic|non_intrinsic)\s*)?"
-    r"\s*(?:::\s*)?"
-    r"([a-z_]\w*)"
-    r"(?:\s*,\s*only\s*:\s*(.*))?$",
-    re.IGNORECASE,
+    rf"^use\b\s*(?:,\s*(intrinsic|non_intrinsic)\s*::\s*|::\s*)?"
+    rf"({NAME})(?:\s*,\s*(.*))?$",
+    re.I,
 )
-CALL_RE = re.compile(r"\bcall\s+([a-z_]\w*)\b", re.IGNORECASE)
-IDENT_CALL_RE = re.compile(r"\b([a-z_]\w*)\s*\(", re.IGNORECASE)
+IMPORT_NAME_RE = re.compile(rf"^{GENERIC_SPEC}$", re.I)
+ACCESS_RE = re.compile(r"^(public|private)\b(?:\s*::\s*|\s+)?(.*)$", re.I)
+VARIABLE_RE = re.compile(rf"^{TYPE_SPEC}(?:\s*,(.*?)::\s*|\s*::\s*|\s+)(.+)$", re.I)
+PROCEDURE_DECLARATION_RE = re.compile(
+    rf"^(external|intrinsic)\b(?:\s*::\s*|\s+)({NAME}(?:\s*,\s*{NAME})*)$", re.I,
+)
+PROCEDURE_LIST_RE = re.compile(
+    rf"^(module\s+)?procedure\b(?:\s*::\s*|\s+)({NAME}(?:\s*,\s*{NAME})*)$", re.I,
+)
+CALL_COMPONENT = rf"{NAME}(?:\s*\((?:[^()]|\([^()]*\))*\))?"
+CALL_RE = re.compile(rf"(?:^|\)\s*)call\s+((?:{CALL_COMPONENT}\s*%\s*)*{NAME})\b", re.I)
+IDENT_CALL_RE = re.compile(rf"\b({NAME})\s*\(", re.I)
+LINE_MARKER_RE = re.compile(r'^\s*#\s*(?:line\s+)?(\d+)(?:\s+"((?:[^"\\]|\\.)*)")?(?:\s+\d+)*\s*$', re.I)
 
 
-@dataclass
-class Scope:
-    kind: str
-    name: str
-    node_key: str
-    parent_module: str | None = None
+@dataclass(frozen=True, order=True)
+class SourceLocation:
+    file: str
+    line: int
+
+    def as_json(self) -> dict:
+        return {"file": self.file, "line": self.line}
 
 
 @dataclass
 class Node:
     key: str
     title: str
-    node_type: str
-    parent_key: str | None = None
-    parent_name: str | None = None
-    order: int = 0
-    files: set[str] = field(default_factory=set)
+    kind: str
+    parent: str | None
+    site: SourceLocation | None
+    additional_sites: set[SourceLocation] = field(default_factory=set)
+    declaration_sites: set[SourceLocation] = field(default_factory=set)
+
+    @property
+    def node_type(self) -> str:
+        if self.kind in {"module", "submodule"}:
+            return "module"
+        if self.kind in {"program", "function", "subroutine", "module_procedure"}:
+            return "subroutine"
+        if self.kind.startswith("external_"):
+            return "external"
+        return "symbol"
 
 
-@dataclass(frozen=True)
+@dataclass
 class Edge:
     source: str
     target: str
+    kind: str
     label: str
-    edge_type: str
+    sites: set[SourceLocation] = field(default_factory=set)
+
+
+@dataclass(frozen=True)
+class Use:
+    source: str
+    module: str
+    nature: str
+    only: bool
+    imports: tuple[tuple[str, str], ...]
+    site: SourceLocation
+
+
+@dataclass(frozen=True)
+class Call:
+    source: str
+    name: str
+    kind: str
+    site: SourceLocation
+
+
+@dataclass(frozen=True)
+class ModuleProcedure:
+    name: str
+    kind: str
+    arguments: frozenset[str]
+    site: SourceLocation
+
+
+def normalized_name(name: str) -> str:
+    return re.sub(r"\s+", "", name).casefold()
+
+
+def scan_line(line: str, quote: str | None = None, *, mask: bool = False) -> tuple[str, str | None]:
+    """Strip comments or mask literals, retaining spaces and doubled quote escapes."""
+    result = []
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if quote:
+            result.append(" " if mask else char)
+            if char == quote:
+                if index + 1 < len(line) and line[index + 1] == quote:
+                    result.append(" " if mask else char)
+                    index += 1
+                else:
+                    quote = None
+        elif char in {"'", '"'}:
+            quote = char
+            result.append(" " if mask else char)
+        elif char == "!":
+            break
+        else:
+            result.append(char)
+        index += 1
+    return "".join(result), quote
+
+
+def split_parts(text: str, separator: str) -> Iterable[str]:
+    masked, _ = scan_line(text, mask=True)
+    depth, start = 0, 0
+    for index, char in enumerate(masked):
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        elif char == separator and depth == 0:
+            part = text[start:index].strip()
+            if part:
+                yield part
+            start = index + 1
+    if part := text[start:].strip():
+        yield part
+
+
+def source_lines(text: str, file: str, project_root: Path) -> Iterable[tuple[SourceLocation, str]]:
+    number = 1
+    for raw in text.splitlines():
+        if marker := LINE_MARKER_RE.fullmatch(raw):
+            number = int(marker[1])
+            name = marker[2]
+            if name and not (name.startswith("<") and name.endswith(">")):
+                original = project_root / re.sub(r'\\(["\\])', r'\1', name)
+                file = Path(os.path.relpath(original.resolve(), project_root)).as_posix()
+            continue
+        yield SourceLocation(file, max(1, number)), raw
+        number += 1
+
+
+def logical_statements(lines: Iterable[tuple[SourceLocation, str]], *,
+                       fixed_form: bool) -> Iterable[tuple[SourceLocation, str]]:
+    parts: list[str] = []
+    start: SourceLocation
+    quote = None
+    for site, raw in lines:
+        stripped = raw.lstrip()
+        if not stripped or stripped.startswith(("!", "#")):
+            continue
+
+        if fixed_form:
+            raw = raw.expandtabs(8)
+            if raw[0] in "cC*" or not raw[6:72].strip():
+                continue
+            continuing = raw[5] not in " 0"
+            body = raw[6:72]
+            if not continuing and parts:
+                yield from ((start, statement) for statement in split_parts("".join(parts), ";"))
+                parts, quote = [], None
+        else:
+            continuing = stripped.startswith("&")
+            body = stripped[1:] if continuing else stripped
+
+        previous_quote = quote
+        clean, quote = scan_line(body, quote)
+        if not parts:
+            start = site
+        elif (fixed_form and not previous_quote) or (not fixed_form and not continuing):
+            parts.append(" ")
+
+        tail = clean.rstrip()
+        if not fixed_form and tail.endswith("&"):
+            parts.append(tail[:-1])
+            continue
+
+        parts.append(clean)
+        if not fixed_form:
+            yield from ((start, statement) for statement in split_parts("".join(parts), ";"))
+            parts, quote = [], None
+
+    if parts:
+        yield from ((start, statement) for statement in split_parts("".join(parts), ";"))
+
+
+def parse_use(match: re.Match[str], source: str, site: SourceLocation) -> Use | None:
+    nature, module, clause = match.groups()
+    clause = clause or ""
+    only = re.match(r"only\s*:\s*", clause, re.I)
+    if only:
+        clause = clause[only.end():]
+    imports = []
+    for item in split_parts(clause, ","):
+        alias, delimiter, remote = item.partition("=>")
+        alias = alias.strip()
+        remote = remote.strip() if delimiter else alias
+        if not (IMPORT_NAME_RE.fullmatch(alias) and IMPORT_NAME_RE.fullmatch(remote)):
+            return None
+        if not only and not delimiter:
+            return None
+        imports.append((alias, remote))
+    return Use(source, module, (nature or "").casefold(), bool(only), tuple(imports), site)
+
+
+def declaration_names(declarators: str) -> Iterable[str]:
+    for item in split_parts(declarators, ","):
+        name = re.match(NAME + r"(?=\s*(?:[=(\[*]|$))", item, re.I)
+        if name:
+            yield name[0]
+
+
+def procedure_arguments(statement: str, end_of_name: int) -> frozenset[str]:
+    match = re.match(r"\s*\(([^()]*)\)", statement[end_of_name:])
+    return frozenset(normalized_name(argument) for argument in split_parts(match[1], ",")) if match else frozenset()
+
+
+def has_module_prefix(statement: str, kind_start: int) -> bool:
+    prefix = re.sub(r"\([^)]*\)", "", statement[:kind_start])
+    return bool(re.search(r"\bmodule\b", prefix, re.I))
 
 
 class GraphBuilder:
@@ -163,498 +353,529 @@ class GraphBuilder:
         *,
         include_intrinsic_modules: bool = False,
         infer_functions: bool = False,
+        project_root: Path | None = None,
+        project_id: str | None = None,
     ) -> None:
         self.include_intrinsic_modules = include_intrinsic_modules
         self.infer_functions = infer_functions
+        self.project_root = (project_root or Path.cwd()).resolve()
+        self.project_id = project_id
         self.nodes: dict[str, Node] = {}
-        self.edges: set[Edge] = set()
-        self.defined_procedures: dict[str, str] = {}
-        self.defined_modules: dict[str, str] = {}
-        self.pending_calls: list[tuple[str, str, str]] = []
-        self.pending_uses: list[tuple[str, str, list[str]]] = []
-        self._counter = 0
+        self.edges: dict[tuple[str, str, str, str], Edge] = {}
+        self.definitions: dict[str | None, dict[str, str]] = defaultdict(dict)
+        self.generics: dict[str, dict[str, str]] = defaultdict(dict)
+        self.generic_members: list[tuple[str, str, SourceLocation, bool]] = []
+        self.connected_generics: set[str] = set()
+        self.submodules: dict[str, tuple[str, str | None]] = {}
+        self.module_declarations: dict[str, dict[str, ModuleProcedure]] = defaultdict(dict)
+        self.module_implementations: list[str] = []
+        self.separate_bodies: set[str] = set()
+        self.local_variables: dict[str, set[str]] = defaultdict(set)
+        self.dummy_arguments: dict[str, set[str]] = defaultdict(set)
+        self.procedure_attributes: dict[str, dict[str, str]] = defaultdict(dict)
+        self.module_access: dict[str, dict[str, bool]] = defaultdict(dict)
+        self.modules: dict[str, str] = {}
+        self.pending_uses: list[Use] = []
+        self.pending_calls: list[Call] = []
+        self.uses: dict[str, list[tuple[Use, str]]] = defaultdict(list)
+        self.skipped_intrinsic_imports: dict[str, dict[str, tuple[str, SourceLocation]]] = defaultdict(dict)
+        self.diagnostics: list[dict] = []
 
-    @staticmethod
-    def key(kind: str, name: str) -> str:
-        return f"{kind}:{name.casefold()}"
+    def diagnose(self, code: str, message: str, site: SourceLocation) -> None:
+        self.diagnostics.append({"code": code, "message": message, **site.as_json()})
 
-    def add_node(
-        self,
-        kind: str,
-        name: str,
-        *,
-        parent_key: str | None = None,
-        parent_name: str | None = None,
-        source_file: str | None = None,
-    ) -> str:
-        normalized_kind = "module" if kind == "module" else (
-            "external" if kind == "external" else "subroutine"
-        )
-        key = self.key(normalized_kind, name)
-        existing = self.nodes.get(key)
+    def add_node(self, kind: str, name: str, parent: str | None = None,
+                 site: SourceLocation | None = None, *, identity: str | None = None,
+                 key_kind: str | None = None) -> str:
+        key = f"{parent + '/' if parent else ''}{key_kind or kind}:{identity or normalized_name(name)}"
+        if existing := self.nodes.get(key):
+            if site and site != existing.site and site not in existing.additional_sites:
+                existing.additional_sites.add(site)
+                self.diagnose("duplicate_definition", f"Another definition of {name}.", site)
+            return key
 
-        if existing is None:
-            self._counter += 1
-            existing = Node(
-                key=key,
-                title=name,
-                node_type=normalized_kind,
-                parent_key=parent_key,
-                parent_name=parent_name,
-                order=self._counter,
-            )
-            self.nodes[key] = existing
-        else:
-            if existing.node_type == "external" and normalized_kind != "external":
-                old_key = existing.key
-                new_key = self.key(normalized_kind, name)
-                existing.node_type = normalized_kind
-                existing.key = new_key
-                existing.parent_key = parent_key or existing.parent_key
-                existing.parent_name = parent_name or existing.parent_name
-                self.nodes.pop(old_key, None)
-                self.nodes[new_key] = existing
-                self._replace_key(old_key, new_key)
-                key = new_key
-            elif parent_key and not existing.parent_key:
-                existing.parent_key = parent_key
-                existing.parent_name = parent_name
-
-        if source_file:
-            existing.files.add(source_file)
-
-        if normalized_kind == "module":
-            self.defined_modules[name.casefold()] = key
-        elif normalized_kind == "subroutine":
-            self.defined_procedures[name.casefold()] = key
-
+        self.nodes[key] = Node(key, name, kind, parent, site)
+        if site:
+            if kind == "module":
+                self.modules[normalized_name(name)] = key
+            elif kind == "generic" and parent:
+                self.generics[parent][normalized_name(name)] = key
+            elif kind not in {"program", "submodule"}:
+                self.definitions[parent][normalized_name(name)] = key
+        if parent and site:
+            self.add_edge(parent, key, "contains", "contains", site)
         return key
 
-    def _replace_key(self, old: str, new: str) -> None:
-        self.edges = {
-            Edge(
-                new if edge.source == old else edge.source,
-                new if edge.target == old else edge.target,
-                edge.label,
-                edge.edge_type,
-            )
-            for edge in self.edges
-        }
-        self.pending_calls = [
-            (new if source == old else source, target, label)
-            for source, target, label in self.pending_calls
-        ]
-        self.pending_uses = [
-            (new if source == old else source, module, symbols)
-            for source, module, symbols in self.pending_uses
-        ]
-
-    def add_edge(
-        self,
-        source: str,
-        target: str,
-        label: str,
-        edge_type: str = "use",
-    ) -> None:
-        if source == target and label == "contains":
-            return
-        self.edges.add(Edge(source, target, label, edge_type))
+    def add_edge(self, source: str, target: str, kind: str, label: str,
+                 site: SourceLocation | None = None, *, alias: str = "") -> None:
+        key = (source, target, kind, normalized_name(alias))
+        edge = self.edges.get(key)
+        if edge is None:
+            edge = self.edges[key] = Edge(source, target, kind, label)
+        if site:
+            edge.sites.add(site)
 
     def parse_files(self, files: Sequence[Path]) -> None:
         for path in files:
             self.parse_file(path)
+        self.resolve_submodules()
+        self.bind_module_procedures()
         self.resolve_references()
 
     def parse_file(self, path: Path) -> None:
         text = path.read_text(encoding="utf-8", errors="replace")
-        statements = logical_statements(text, fixed_form=is_fixed_form(path))
-        stack: list[Scope] = []
-        file_label = str(path)
+        file = Path(os.path.relpath(path.resolve(), self.project_root)).as_posix()
+        if "�" in text:
+            self.diagnose("encoding", "Source contains unreadable UTF-8 characters.", SourceLocation(file, 1))
+        def active_lines():
+            for site, raw in source_lines(text, file, self.project_root):
+                if re.match(r"^\s*#\s*[a-z]", raw, re.I):
+                    self.diagnose("preprocessing", "Preprocessor directive was not evaluated.", site)
+                yield site, raw
 
-        for statement in statements:
-            clean = statement.strip()
-            if not clean:
+        stack: list[str] = []
+        interfaces: list[tuple[str | None, bool]] = []
+        inside_type = False
+        unsupported_unit = False
+        for site, statement in logical_statements(active_lines(), fixed_form=is_fixed_form(path)):
+            clean = re.sub(r"^\d+\s+", "", statement)
+            if unsupported_unit:
+                unsupported_unit = not bool(END_UNSUPPORTED_UNIT_RE.match(clean))
+                continue
+            if re.match(r"^include\b\s*['\"]", clean, re.I):
+                self.diagnose("include", "Include file was not expanded.", site)
                 continue
 
-            end_match = END_SCOPE_RE.match(clean)
-            if end_match:
-                close_scope(stack, end_match.group(1).lower(), end_match.group(2))
+            parent = stack[-1] if stack else None
+            if match := INTERFACE_RE.match(clean):
+                generic = None
+                if not interfaces and parent and match[2]:
+                    generic = self.generics[parent].get(normalized_name(match[2]))
+                    if not generic:
+                        generic = self.add_node("generic", match[2], parent, site)
+                interfaces.append((generic, bool(match[1])))
+                continue
+            if END_INTERFACE_RE.match(clean):
+                if interfaces:
+                    interfaces.pop()
+                continue
+            if interfaces:
+                if len(interfaces) == 1 and parent:
+                    generic, abstract = interfaces[0]
+                    self.record_interface_member(parent, generic, clean, site, abstract=abstract)
                 continue
 
-            module_match = MODULE_RE.match(clean)
-            if module_match:
-                name = module_match.group(1)
-                key = self.add_node("module", name, source_file=file_label)
-                stack.append(Scope("module", name, key))
+            if END_TYPE_RE.match(clean):
+                inside_type = False
+                continue
+            if inside_type:
+                continue
+            if match := TYPE_DEF_RE.fullmatch(clean):
+                if parent and self.nodes[parent].kind in {"module", "submodule"}:
+                    self.add_node("derived_type", match[1], parent, site)
+                inside_type = True
                 continue
 
-            sub_match = SUBROUTINE_RE.match(clean)
-            if sub_match:
-                name = sub_match.group(1)
-                parent = nearest_module(stack)
-                key = self.add_node(
-                    "subroutine",
-                    name,
-                    parent_key=parent.node_key if parent else None,
-                    parent_name=parent.name if parent else None,
-                    source_file=file_label,
-                )
+            if match := END_SCOPE_RE.fullmatch(clean):
                 if parent:
-                    self.add_edge(parent.node_key, key, "contains", "contains")
-                stack.append(
-                    Scope(
-                        "subroutine",
-                        name,
-                        key,
-                        parent_module=parent.name if parent else None,
-                    )
-                )
-                continue
-
-            function_match = FUNCTION_RE.match(clean)
-            if function_match:
-                name = function_match.group(1)
-                parent = nearest_module(stack)
-                key = self.add_node(
-                    "subroutine",
-                    name,
-                    parent_key=parent.node_key if parent else None,
-                    parent_name=parent.name if parent else None,
-                    source_file=file_label,
-                )
-                if parent:
-                    self.add_edge(parent.node_key, key, "contains", "contains")
-                stack.append(
-                    Scope(
-                        "function",
-                        name,
-                        key,
-                        parent_module=parent.name if parent else None,
-                    )
-                )
-                continue
-
-            program_match = PROGRAM_RE.match(clean)
-            if program_match:
-                name = program_match.group(1)
-                key = self.add_node("subroutine", name, source_file=file_label)
-                stack.append(Scope("program", name, key))
-                continue
-
-            current = nearest_dependency_scope(stack)
-            if not current:
-                continue
-
-            use_match = USE_RE.match(clean)
-            if use_match:
-                module_name = use_match.group(1)
-                if (
-                    not self.include_intrinsic_modules
-                    and module_name.casefold() in INTRINSIC_MODULES
-                ):
-                    continue
-                symbols = parse_only_symbols(use_match.group(2) or "")
-                self.pending_uses.append(
-                    (current.node_key, module_name, symbols)
-                )
-                continue
-
-            for called in CALL_RE.findall(clean):
-                self.pending_calls.append(
-                    (current.node_key, called, f"CALL {called}")
-                )
-
-            if self.infer_functions and not declaration_like(clean):
-                for candidate in IDENT_CALL_RE.findall(clean):
-                    name = candidate.casefold()
-                    if (
-                        name in INTRINSIC_PROCEDURES
-                        or name in KEYWORDS_THAT_LOOK_LIKE_CALLS
-                        or re.search(rf"\bcall\s+{re.escape(candidate)}\b", clean, re.I)
+                    node = self.nodes[parent]
+                    terminator = match[1].casefold() if match[1] else None
+                    if (not terminator or terminator == node.kind
+                            or (terminator == "procedure" and parent in self.separate_bodies)) and (
+                        not match[2] or normalized_name(match[2]) == normalized_name(node.title)
                     ):
-                        continue
-                    self.pending_calls.append(
-                        (current.node_key, candidate, f"FUNC {candidate}")
-                    )
+                        stack.pop()
+                    else:
+                        self.diagnose("scope", f"Unexpected scope terminator for {node.title}.", site)
+                continue
+
+            if match := SUBMODULE_RE.fullmatch(clean):
+                ancestor, host, name = match.groups()
+                key = self.add_node("submodule", name, site=site,
+                                    identity=f"{normalized_name(ancestor)}:{normalized_name(name)}")
+                self.submodules[key] = (ancestor, host)
+                stack.append(key)
+                continue
+            if match := MODULE_RE.fullmatch(clean):
+                stack.append(self.add_node("module", match[1], site=site))
+                continue
+            if match := PROGRAM_RE.fullmatch(clean):
+                stack.append(self.add_node("program", match[1], site=site))
+                continue
+            if (parent and self.nodes[parent].kind in {"module", "submodule"}
+                    and (match := PROCEDURE_LIST_RE.fullmatch(clean)) and match[1] and "," not in match[2]):
+                procedure = self.add_node("module_procedure", match[2], parent, site)
+                self.module_implementations.append(procedure)
+                self.separate_bodies.add(procedure)
+                stack.append(procedure)
+                continue
+            if match := PROCEDURE_RE.match(clean):
+                kind, title = match.groups()
+                separate = parent and has_module_prefix(clean, match.start(1))
+                procedure = self.add_node(kind.casefold(), title, parent, site,
+                                          key_kind="module_procedure" if separate else None)
+                if separate:
+                    self.module_implementations.append(procedure)
+                self.dummy_arguments[procedure].update(procedure_arguments(clean, match.end()))
+                stack.append(procedure)
+                continue
+            if UNSUPPORTED_UNIT_RE.match(clean):
+                self.diagnose("unsupported_scope", "This program unit is outside the supported scope syntax.", site)
+                unsupported_unit = True
+                continue
+
+            if parent is None:
+                parent = self.add_node("program", f"{Path(site.file).stem} (main)", site=site,
+                                       identity=f"implicit:{site.file}")
+                stack.append(parent)
+
+            if match := USE_RE.fullmatch(clean):
+                if use := parse_use(match, parent, site):
+                    self.pending_uses.append(use)
+                else:
+                    self.diagnose("unsupported_use", "Could not interpret the USE imports.", site)
+                continue
+            if re.match(r"^use(?:\s+|,|::)", clean, re.I) and "=" not in clean:
+                self.diagnose("unsupported_use", "Could not interpret the USE statement.", site)
+                continue
+
+            if self.nodes[parent].kind == "module" and (match := ACCESS_RE.fullmatch(clean)):
+                public = match[1].casefold() == "public"
+                names = list(split_parts(match[2], ","))
+                if not match[2] or all(IMPORT_NAME_RE.fullmatch(name) for name in names):
+                    for name in names or [""]:
+                        self.module_access[parent][normalized_name(name)] = public
+                    continue
+
+            if match := PROCEDURE_DECLARATION_RE.fullmatch(clean):
+                for name in split_parts(match[2], ","):
+                    self.procedure_attributes[parent][normalized_name(name)] = match[1].casefold()
+                continue
+            if match := VARIABLE_RE.match(clean):
+                names = list(declaration_names(match[2]))
+                if names:
+                    attributes = {normalized_name(item) for item in split_parts(match[1] or "", ",")}
+                    if attributes & {"external", "intrinsic"}:
+                        attribute = "external" if "external" in attributes else "intrinsic"
+                        self.procedure_attributes[parent].update(
+                            (normalized_name(name), attribute) for name in names
+                        )
+                    elif self.nodes[parent].kind in {"module", "submodule"}:
+                        for name in names:
+                            self.add_node("variable", name, parent, site)
+                            if attributes & {"public", "private"}:
+                                self.module_access[parent][normalized_name(name)] = "public" in attributes
+                    else:
+                        self.local_variables[parent].update(map(normalized_name, names))
+                    continue
+
+            code, _ = scan_line(clean, mask=True)
+            explicit = CALL_RE.search(code)
+            if explicit:
+                self.pending_calls.append(Call(parent, explicit[1], "calls", site))
+            if self.infer_functions and not declaration_like(code):
+                expression = code[:explicit.start()] + " " + code[explicit.end():] if explicit else code
+                for candidate in IDENT_CALL_RE.finditer(expression):
+                    name = candidate[1]
+                    prefix = expression[:candidate.start()].strip()
+                    keyword = normalized_name(name) in KEYWORDS_THAT_LOOK_LIKE_CALLS
+                    if not prefix.endswith("%") and not (keyword and prefix.casefold() in {"", "else"}):
+                        self.pending_calls.append(Call(parent, name, "inferred_call", site))
+
+        for key in stack:
+            node = self.nodes[key]
+            if node.site:
+                self.diagnose("scope", f"No matching END found for {node.title}.", node.site)
+
+    def record_interface_member(self, owner: str, generic: str | None,
+                                statement: str, site: SourceLocation, *, abstract: bool) -> None:
+        if match := PROCEDURE_RE.match(statement):
+            kind, name = match.groups()
+            if abstract:
+                self.add_node("abstract_interface", name, owner, site)
+                return
+            separate = has_module_prefix(statement, match.start(1))
+            if separate:
+                arguments = procedure_arguments(statement, match.end())
+                self.module_declarations[owner][normalized_name(name)] = ModuleProcedure(
+                    name, kind.casefold(), arguments, site,
+                )
+            if generic:
+                self.generic_members.append((generic, name, site, not separate))
+        elif generic and (match := PROCEDURE_LIST_RE.fullmatch(statement)):
+            self.generic_members.extend((generic, name, site, False) for name in split_parts(match[2], ","))
+
+    def resolve_submodules(self) -> None:
+        parents: dict[str, str] = {}
+        ancestors: dict[str, str] = {}
+        for key, (ancestor, host) in self.submodules.items():
+            site = self.nodes[key].site
+            name = normalized_name(ancestor)
+            root = self.modules.get(name)
+            if not root:
+                root = self.add_node("external_module", ancestor)
+                if site:
+                    self.diagnose("missing_submodule_parent", f"Ancestor module {ancestor} is outside the scan.", site)
+            ancestors[key] = root
+            parent = root
+            if host:
+                identity = f"{name}:{normalized_name(host)}"
+                parent = f"submodule:{identity}"
+                if parent not in self.submodules:
+                    parent = self.add_node("external_submodule", host, identity=identity)
+                    self.nodes[parent].parent = root
+                    if site:
+                        self.diagnose("missing_submodule_parent", f"Parent submodule {ancestor}:{host} is outside the scan.", site)
+            parents[key] = parent
+
+        for key, parent in parents.items():
+            node = self.nodes[key]
+            seen = {key}
+            cursor = parent
+            while cursor in parents and cursor not in seen:
+                seen.add(cursor)
+                cursor = parents[cursor]
+            if cursor in seen:
+                if node.site:
+                    self.diagnose("submodule_cycle", f"Invalid parent cycle for {node.title}.", node.site)
+                parent = ancestors[key]
+            node.parent = parent
+            self.add_edge(key, parent, "submodule_of", "submodule of", node.site)
+
+    def host_scopes(self, scope: str | None) -> Iterable[str]:
+        while scope:
+            yield scope
+            scope = self.nodes[scope].parent
+
+    def bind_module_procedures(self) -> None:
+        for key in self.module_implementations:
+            body = self.nodes[key]
+            name = normalized_name(body.title)
+            for host in self.host_scopes(body.parent):
+                declaration = self.module_declarations.get(host, {}).get(name)
+                if declaration:
+                    body.kind = declaration.kind
+                    body.declaration_sites.add(declaration.site)
+                    self.dummy_arguments[key].update(declaration.arguments)
+                    self.definitions[host][name] = key
+                    break
+
+        for scope, declarations in self.module_declarations.items():
+            for name, declaration in declarations.items():
+                if name not in self.definitions[scope]:
+                    key = self.add_node("external_module_procedure", declaration.name, scope)
+                    self.definitions[scope][name] = key
+                    self.diagnose("missing_module_procedure",
+                                  f"Implementation of {declaration.name} is outside the scan.", declaration.site)
+                self.nodes[self.definitions[scope][name]].declaration_sites.add(declaration.site)
+
+    def bind_generic_members(self) -> None:
+        for generic, title, site, declared_external in self.generic_members:
+            name = normalized_name(title)
+            if declared_external:
+                target = self.definitions[None].get(name) or self.add_node("external_procedure", title)
+                self.nodes[target].declaration_sites.add(site)
+            else:
+                target = None
+                for host in self.host_scopes(self.nodes[generic].parent):
+                    target = self.definitions.get(host, {}).get(name)
+                    if not target:
+                        imports = self.import_targets(host, name)
+                        if len(imports) == 1:
+                            target = next(iter(imports))
+                    if target:
+                        break
+                if not target:
+                    self.diagnose("unresolved_specific", f"Specific procedure {title} is outside the scan.", site)
+                    continue
+            self.add_edge(generic, target, "generic_specific", "specific procedure", site)
+            self.connected_generics.add(generic)
+
+    def module_targets(self, module: str, name: str, visited: frozenset[str]) -> set[str]:
+        access = self.module_access.get(module, {})
+        if module in visited or not access.get(name, access.get("", True)):
+            return set()
+        direct = self.generics.get(module, {}).get(name) or self.definitions.get(module, {}).get(name)
+        if direct:
+            return {direct}
+        imported = self.skipped_intrinsic_imports.get(module, {}).get(name)
+        if imported:
+            local_name, site = imported
+            return {self.add_node("intrinsic_symbol", local_name, module, site)}
+        return self.import_targets(module, name, visited | {module})
+
+    def import_targets(self, scope: str, name: str,
+                       visited: frozenset[str] = frozenset()) -> set[str]:
+        targets = set()
+        for use, module in self.uses.get(scope, ()):
+            names = {normalized_name(local): remote for local, remote in use.imports}
+            if name in names:
+                targets.update(self.explicit_targets(module, names[name], visited))
+            elif not use.only and name not in {normalized_name(remote) for _, remote in use.imports}:
+                targets.update(self.module_targets(module, name, visited))
+        return targets
+
+    def explicit_targets(self, module: str, remote: str, visited: frozenset[str]) -> set[str]:
+        candidates = self.module_targets(module, normalized_name(remote), visited)
+        if not candidates and self.nodes[module].kind == "external_module":
+            return {self.add_node("external_symbol", remote, module)}
+        return candidates
 
     def resolve_references(self) -> None:
-        for source, module_name, symbols in self.pending_uses:
-            module_key = self.defined_modules.get(module_name.casefold())
-            if module_key is None:
-                module_key = self.add_node("external", module_name)
+        for use in self.pending_uses:
+            name = normalized_name(use.module)
+            defined = self.modules.get(name)
+            intrinsic = use.nature == "intrinsic" or (
+                not use.nature and not defined and name in INTRINSIC_MODULES
+            )
+            if intrinsic and not self.include_intrinsic_modules:
+                self.skipped_intrinsic_imports[use.source].update(
+                    (normalized_name(local), (local, use.site)) for local, _ in use.imports
+                )
+                continue
+            module = (defined if not intrinsic else None) or self.add_node(
+                "external_module", use.module, identity=f"intrinsic:{name}" if intrinsic else name,
+            )
+            self.uses[use.source].append((use, module))
+            self.add_edge(use.source, module, "uses_module", "USE", use.site)
 
-            if symbols:
-                for symbol in symbols:
-                    target_key = self.defined_procedures.get(symbol.casefold())
-                    if target_key is None:
-                        target_key = self.add_node("external", symbol)
-                    self.add_edge(source, target_key, f"ONLY: {symbol}", "use")
-                    self.add_edge(target_key, module_key, "in", "contains")
+        for uses in self.uses.values():
+            for use, module in uses:
+                for local, remote in use.imports:
+                    targets = self.explicit_targets(module, remote, frozenset({use.source}))
+                    if len(targets) == 1:
+                        target = next(iter(targets))
+                    else:
+                        target = self.add_node("external_symbol", remote, module)
+                        self.diagnose("unresolved_import", f"Could not resolve {remote} in {use.module}.", use.site)
+                    label = "ONLY: " if use.only else "IMPORT: "
+                    label += remote if normalized_name(local) == normalized_name(remote) else f"{local} => {remote}"
+                    self.add_edge(use.source, target, "imports_symbol", label, use.site, alias=local)
+
+        self.bind_generic_members()
+        for call in self.pending_calls:
+            self.resolve_call(call)
+
+    def resolve_call(self, call: Call) -> None:
+        name = normalized_name(call.name)
+        target = None
+        ambiguous = False
+        declared_external = False
+        if "%" not in name:
+            scope: str | None = call.source
+            while scope:
+                attribute = self.procedure_attributes.get(scope, {}).get(name)
+                if attribute == "intrinsic":
+                    return
+                if attribute == "external":
+                    declared_external = True
+                    if name in self.dummy_arguments.get(scope, ()):
+                        target = self.add_node("external_procedure_argument", call.name, scope)
+                    else:
+                        target = self.definitions[None].get(name)
+                    break
+                if name in self.local_variables.get(scope, ()) or name in self.dummy_arguments.get(scope, ()):
+                    if call.kind == "inferred_call":
+                        return
+                    break
+                direct = self.generics.get(scope, {}).get(name) or self.definitions.get(scope, {}).get(name)
+                if direct:
+                    target = direct
+                    break
+                candidates = self.import_targets(scope, name)
+                if candidates:
+                    if len(candidates) == 1:
+                        target = next(iter(candidates))
+                    else:
+                        ambiguous = True
+                    break
+                if name in self.skipped_intrinsic_imports.get(scope, ()):
+                    return
+                scope = self.nodes[scope].parent
             else:
-                self.add_edge(source, module_key, "USE", "use")
+                target = self.definitions[None].get(name)
+                if not target and name in INTRINSIC_PROCEDURES:
+                    return
 
-        for source, called_name, label in self.pending_calls:
-            target_key = self.defined_procedures.get(called_name.casefold())
-            if target_key is None:
-                target_key = self.add_node("external", called_name)
-            self.add_edge(source, target_key, label, "use")
+        if call.kind == "inferred_call":
+            if target and self.nodes[target].kind in {"variable", "derived_type", "subroutine", "abstract_interface"}:
+                return
+            # A bare name followed by parentheses is also legal for arrays and other expressions.
+            if not target and not declared_external and not ambiguous:
+                return
+
+        if target is None:
+            if "%" in name:
+                target = self.add_node("external_binding", name, call.source)
+            elif ambiguous:
+                target = self.add_node("external_ambiguous", call.name, call.source)
+            else:
+                target = self.add_node("external_procedure", call.name)
+        if (self.nodes[target].kind.startswith("external_")
+                or (self.nodes[target].kind == "generic" and target not in self.connected_generics)):
+            self.diagnose("unresolved_call", f"Could not resolve the implementation of {call.name}.", call.site)
+        prefix = "CALL" if call.kind == "calls" else "FUNC"
+        self.add_edge(call.source, target, call.kind, f"{prefix} {call.name}", call.site)
 
     def as_json(self) -> dict:
-        ordered_nodes = sorted(self.nodes.values(), key=lambda node: node.order)
-        id_by_key = {
-            node.key: f"n-{index:05d}"
-            for index, node in enumerate(ordered_nodes, start=1)
-        }
-
-        levels = {
-            "module": 0,
-            "subroutine": 1,
-            "external": 2,
-        }
-        type_counts = {"module": 0, "subroutine": 0, "external": 0}
-        nodes_json = []
-
-        for node in ordered_nodes:
-            row = type_counts[node.node_type]
-            type_counts[node.node_type] += 1
-            nodes_json.append(
-                {
-                    "id": id_by_key[node.key],
-                    "type": node.node_type,
-                    "title": node.title,
-                    "parentId": id_by_key.get(node.parent_key),
-                    "parentName": node.parent_name,
-                    "position": {
-                        "x": 120 + row * 230,
-                        "y": 120 + levels[node.node_type] * 220,
-                    },
-                }
-            )
-
-        edges_json = []
-        valid_keys = set(id_by_key)
-        for index, edge in enumerate(
-            sorted(
-                (
-                    edge for edge in self.edges
-                    if edge.source in valid_keys and edge.target in valid_keys
-                ),
-                key=lambda edge: (
-                    id_by_key[edge.source],
-                    id_by_key[edge.target],
-                    edge.label.casefold(),
-                ),
-            ),
-            start=1,
-        ):
-            edges_json.append(
-                {
-                    "id": f"e-{index:05d}",
-                    "source": id_by_key[edge.source],
-                    "target": id_by_key[edge.target],
-                    "label": edge.label,
-                    "type": edge.edge_type,
-                }
-            )
-
+        nodes = []
+        type_counts: dict[str, int] = defaultdict(int)
+        totals: dict[str, int] = defaultdict(int)
+        for node in self.nodes.values():
+            totals[node.node_type] += 1
+        columns = max(10, math.ceil(math.sqrt(len(self.nodes) * 0.7)))
+        first_row = {}
+        next_row = 0
+        for kind in ("module", "subroutine", "symbol", "external"):
+            first_row[kind] = next_row
+            next_row += max(1, (totals[kind] + columns - 1) // columns)
+        for node in self.nodes.values():
+            kind = node.node_type
+            row = type_counts[kind]
+            type_counts[kind] += 1
+            nodes.append({
+                "id": node.key,
+                "type": kind,
+                "kind": node.kind,
+                "title": node.title,
+                "parentId": node.parent,
+                "parentName": self.nodes[node.parent].title if node.parent else None,
+                "position": {"x": 120 + (row % columns) * 290,
+                             "y": 120 + (first_row[kind] + row // columns) * 150},
+                **({"site": node.site.as_json()} if node.site else {}),
+                **({"definitionSites": [site.as_json() for site in sorted({node.site} | node.additional_sites)]}
+                   if node.site and node.additional_sites else {}),
+                **({"declarationSites": [site.as_json() for site in sorted(node.declaration_sites)]}
+                   if node.declaration_sites else {}),
+                **({"nature": "intrinsic"} if node.key.startswith("external_module:intrinsic:") else {}),
+            })
+        edges = []
+        for key, edge in sorted(self.edges.items()):
+            digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()[:24]
+            edges.append({
+                "id": f"edge:{digest}",
+                "source": edge.source,
+                "target": edge.target,
+                "label": edge.label,
+                "kind": edge.kind,
+                "type": "contains" if edge.kind == "contains" else "use",
+                "sites": [site.as_json() for site in sorted(edge.sites)],
+            })
         return {
-            "version": 2,
-            "nodes": nodes_json,
-            "edges": edges_json,
+            "version": 3,
+            **({"projectId": self.project_id} if self.project_id else {}),
+            "nodes": nodes,
+            "edges": edges,
+            "diagnostics": self.diagnostics,
         }
-
-
-def strip_inline_comment(line: str) -> str:
-    result: list[str] = []
-    quote: str | None = None
-    index = 0
-
-    while index < len(line):
-        char = line[index]
-        if quote:
-            result.append(char)
-            if char == quote:
-                if index + 1 < len(line) and line[index + 1] == quote:
-                    result.append(line[index + 1])
-                    index += 2
-                    continue
-                quote = None
-            index += 1
-            continue
-
-        if char in {"'", '"'}:
-            quote = char
-            result.append(char)
-        elif char == "!":
-            break
-        else:
-            result.append(char)
-        index += 1
-
-    return "".join(result)
-
-
-def logical_statements(text: str, *, fixed_form: bool) -> list[str]:
-    if fixed_form:
-        return fixed_form_statements(text)
-    return free_form_statements(text)
-
-
-def free_form_statements(text: str) -> list[str]:
-    statements: list[str] = []
-    pending = ""
-
-    for raw in text.splitlines():
-        line = strip_inline_comment(raw).rstrip()
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-
-        stripped = line.strip()
-        leading_continuation = stripped.startswith("&")
-        if leading_continuation:
-            stripped = stripped[1:].lstrip()
-
-        continues = stripped.endswith("&")
-        if continues:
-            stripped = stripped[:-1].rstrip()
-
-        if pending:
-            pending = f"{pending} {stripped}".strip()
-        else:
-            pending = stripped
-
-        if not continues:
-            statements.extend(split_semicolons(pending))
-            pending = ""
-
-    if pending:
-        statements.extend(split_semicolons(pending))
-
-    return statements
-
-
-def fixed_form_statements(text: str) -> list[str]:
-    statements: list[str] = []
-    pending = ""
-
-    for raw in text.splitlines():
-        expanded = raw.expandtabs(8)
-        if not expanded:
-            continue
-        first = expanded[0]
-        if first in {"c", "C", "*", "!"}:
-            continue
-        if expanded.lstrip().startswith("#"):
-            continue
-
-        continuation = len(expanded) > 5 and expanded[5] not in {" ", "0"}
-        body = expanded[6:72] if len(expanded) > 6 else ""
-        body = strip_inline_comment(body).strip()
-        if not body:
-            continue
-
-        if continuation and pending:
-            pending = f"{pending} {body}".strip()
-        else:
-            if pending:
-                statements.extend(split_semicolons(pending))
-            pending = body
-
-    if pending:
-        statements.extend(split_semicolons(pending))
-
-    return statements
-
-
-def split_semicolons(statement: str) -> list[str]:
-    parts: list[str] = []
-    current: list[str] = []
-    quote: str | None = None
-
-    for char in statement:
-        if quote:
-            current.append(char)
-            if char == quote:
-                quote = None
-            continue
-        if char in {"'", '"'}:
-            quote = char
-            current.append(char)
-        elif char == ";":
-            part = "".join(current).strip()
-            if part:
-                parts.append(part)
-            current = []
-        else:
-            current.append(char)
-
-    part = "".join(current).strip()
-    if part:
-        parts.append(part)
-    return parts
-
-
-def parse_only_symbols(text: str) -> list[str]:
-    symbols = []
-    for item in text.split(","):
-        item = item.strip()
-        if not item:
-            continue
-        if "=>" in item:
-            local_name, remote_name = map(str.strip, item.split("=>", 1))
-            symbol = remote_name or local_name
-        else:
-            symbol = item
-        match = re.match(r"([a-z_]\w*)", symbol, re.IGNORECASE)
-        if match:
-            symbols.append(match.group(1))
-    return symbols
 
 
 def declaration_like(statement: str) -> bool:
-    lowered = statement.lstrip().casefold()
-    prefixes = (
-        "integer", "real", "complex", "logical", "character", "type",
-        "class", "procedure", "external", "intrinsic", "dimension",
-        "parameter", "public", "private", "interface", "module procedure",
-        "subroutine", "function", "program", "use", "implicit",
-    )
-    return lowered.startswith(prefixes) or "::" in lowered
-
-
-def nearest_module(stack: Sequence[Scope]) -> Scope | None:
-    return next(
-        (scope for scope in reversed(stack) if scope.kind == "module"),
-        None,
-    )
-
-
-def nearest_dependency_scope(stack: Sequence[Scope]) -> Scope | None:
-    return next(
-        (
-            scope for scope in reversed(stack)
-            if scope.kind in {"subroutine", "function", "program", "module"}
-        ),
-        None,
-    )
-
-
-def close_scope(
-    stack: list[Scope],
-    kind: str,
-    name: str | None,
-) -> None:
-    target_name = name.casefold() if name else None
-    for index in range(len(stack) - 1, -1, -1):
-        scope = stack[index]
-        kind_matches = scope.kind == kind or (
-            kind in {"subroutine", "function"} and
-            scope.kind in {"subroutine", "function"}
-        )
-        name_matches = target_name is None or scope.name.casefold() == target_name
-        if kind_matches and name_matches:
-            del stack[index:]
-            return
+    return bool(re.match(
+        rf"^\s*(?:{TYPE_SPEC}|procedure|external|intrinsic|dimension|parameter|"
+        r"public|private|interface|use|implicit)\b(?!\s*\()",
+        statement, re.I,
+    )) or "::" in statement
 
 
 def is_fixed_form(path: Path) -> bool:
@@ -679,13 +900,13 @@ def collect_files(inputs: Sequence[Path], recursive: bool) -> list[Path]:
         for path in candidates:
             if (
                 path.is_file()
-                and path.suffix in FORTRAN_SUFFIXES
+                and path.suffix.casefold() in FORTRAN_SUFFIXES
                 and path.resolve() not in seen
             ):
                 files.append(path)
                 seen.add(path.resolve())
 
-    return sorted(files, key=lambda path: str(path).casefold())
+    return sorted(files, key=lambda path: (str(path).casefold(), str(path)))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -723,9 +944,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--infer-functions",
         action="store_true",
         help=(
-            "Infer likely function calls from name(...). This can add false "
-            "positives for arrays and type constructors."
+            "Infer function calls to known functions, declared procedures, and imported symbols."
         ),
+    )
+    parser.add_argument(
+        "--project-root", type=Path, default=Path.cwd(),
+        help="Base directory for source paths in the output (default: current directory).",
+    )
+    parser.add_argument(
+        "--project-id",
+        help="Stable name used by the viewer to identify this project's imports.",
     )
     parser.add_argument(
         "--indent",
@@ -749,18 +977,36 @@ def main() -> int:
         print("error: no Fortran source files found", file=sys.stderr)
         return 2
 
+    if args.output.resolve() in {path.resolve() for path in files}:
+        print("error: output path is also a source file", file=sys.stderr)
+        return 2
+
     graph = GraphBuilder(
         include_intrinsic_modules=args.include_intrinsic_modules,
         infer_functions=args.infer_functions,
-    )
-    graph.parse_files(files)
-
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(graph.as_json(), indent=args.indent) + "\n",
-        encoding="utf-8",
+        project_root=args.project_root,
+        project_id=args.project_id,
     )
 
+    temporary = None
+    try:
+        graph.parse_files(files)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.output.parent,
+                                delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(graph.as_json(), output, indent=args.indent)
+            output.write("\n")
+        temporary.replace(args.output)
+    except OSError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    finally:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+
+    if graph.diagnostics:
+        print(f"{len(graph.diagnostics)} analysis notice(s) included in the JSON.", file=sys.stderr)
     print(
         f"Wrote {args.output} "
         f"({len(graph.nodes)} nodes, {len(graph.edges)} edges, "

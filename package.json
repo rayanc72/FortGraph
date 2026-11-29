@@ -1,0 +1,14 @@
+{
+  "name": "fortgraph",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1",
+    "jsdom": "26.1.0"
+  }
+}

@@ -1,118 +1,64 @@
-Below is a list of features currently implemented and some known limitations of the HTML app (the initial version of the list was compiled by a LLM).
+# FortGraph viewer guide
 
-### Build tab
+## Load a graph
 
-Use the **Build** tab to:
+Open FortGraph in a desktop browser and choose **Build → Import JSON**. Start
+with the [sample graph](examples/basic/README.md) or [generate one from your
+sources](docs/parser.md). The viewer accepts v2 and v3 graphs.
 
-- add modules manually,
-- add subroutines manually,
-- parse pasted `USE` statements, including `USE ... ONLY:` imports,
-- handle multiline `USE` statements with continuation markers and ignore inline `!` comments,
-- import JSON,
-- export JSON,
-- export DOT,
-- clear cached graph data.
+- **Import JSON** adds graph data to the workspace. To combine separate
+  codebases, give each scan a distinct `--project-id`.
+- **Refresh from JSON** replaces generated relationships for the imported
+  project. Reuse the original project ID to keep notes, positions, and Quick
+  Jump entries for symbols that remain. Scans without an ID share the default
+  project.
 
-### Browse tab
+To sketch a graph manually, create modules and procedures in **Build**. Paste
+free-form `USE` statements and choose the node they belong to. Pasted statements
+support qualifiers, aliases, `ONLY` lists, and continuations.
 
-Use the **Browse** tab to:
+## Follow a relationship
 
-- search nodes,
-- select a node,
-- hide or restore nodes,
-- identify modules, procedures, and external references.
+In **Browse**, search for a short name or a qualified name such as
+`simulation::run_simulation`. Exact matches appear first. Choose a node,
+then open **Inspect**.
 
-### Inspect tab
+- Select an incoming or outgoing relationship to jump to the linked node.
+- Use **Parent** to navigate module and submodule ancestry.
+- Look for source locations beside the node or relationship. Separate module
+  procedures can show both their declarations and implementation locations.
+- Pin frequently used entries to **Quick Jump** and record findings in node
+  or workspace notes.
 
-Use the **Inspect** tab to:
+Use the relationship filter in **Inspect** to work with all dependencies,
+calls, or module dependencies. **Dependencies** starts from the selected node
+and follows its outgoing links. **Dependents** follows incoming links.
+**Find cycle** looks for a directed cycle through the selected node.
 
-- inspect incoming and outgoing dependencies,
-- view relationship labels such as `USE`, `ONLY: symbol`, and containment links even in Minimal mode,
-- rename nodes,
-- hide or delete nodes,
-- add or remove the selected node from the Quick Jump list,
-- reset a customized Quick Jump list back to the automatic default,
-- add per-node notes,
-- add global notes,
-- enable focus mode.
+For a path between two nodes, select a starting node, click **Find path** in
+**Inspect**, then choose the destination in **Browse** or on the graph. Call
+paths through a generic interface show candidate specific procedures. The
+toolbar's **Path** mode highlights a group of nodes you select manually.
 
-### Sidebar sizing
+## Keep and share a workspace
 
-On desktop, the right sidebar can be resized by dragging its left-edge handle. This is useful when working with long module or subroutine names that would otherwise wrap or truncate in the **Browse**, **Inspect**, or **Quick Jump** sections.
+| Control | What it saves |
+|---|---|
+| **Back up workspace** | Graph, notes, positions, visibility, and Quick Jump. Open it with **Restore workspace**. |
+| **Export JSON** | Graph data and recorded source locations for interchange. Import it with **Import JSON**. |
+| **Export DOT** | Graphviz input for rendering the graph in another tool. |
 
-### Layouts
+FortGraph autosaves in the browser. Use a workspace backup to move your work
+between browser profiles. Undo and redo are available for graph edits,
+including layout changes.
 
-FortGraph supports several Cytoscape layouts:
+## Navigate larger graphs
 
-- Dagre left-to-right
-- Dagre top-to-bottom
-- Force-directed
-- Breadth-first
-- Circle
-- Concentric
-- Grid
+Use **Fit view** to return to the overview or select a node to focus it.
+Resize the sidebar when you need more room for Inspect. Large graphs use
+simpler canvas styling and paged sidebar lists. Dagre and Force arrange
+module groups first on large graphs.
 
-### Path selection
-
-Path-selection mode lets you select several nodes and highlight edges between them.
-
-### Local storage
-
-The viewer stores the following data in browser local storage:
-
-- graph state,
-- node positions,
-- notes,
-- hidden nodes,
-- theme,
-- display settings.
-
-Clearing browser storage or changing browser profiles will remove that state. Export the graph as JSON when you need a portable copy.
-
-## Additive JSON import
-
-Imported JSON is merged with the current graph.
-
-FortGraph:
-
-- preserves existing nodes and edges,
-- matches nodes by case-insensitive title,
-- adds previously unseen nodes,
-- remaps imported edge endpoints,
-- skips duplicate edges with the same source, target, and label,
-- adjusts conflicting IDs,
-- offsets imported positions to reduce overlap.
-
-Because matching is case-insensitive, `solver_mod` and `SOLVER_MOD` are treated as the same node during import.
-
-## Circular dependencies
-
-The parser and viewer allow circular dependencies.
-
-For example:
-
-```text
-procedure_a → procedure_b
-procedure_b → procedure_a
-```
-
-Cycles are preserved in the JSON and displayed in the graph.
-
-## Parsing limitations
-
-FortGraph uses a lightweight parser rather than a complete Fortran compiler frontend.
-
-Known limitations include:
-
-- Preprocessor branches are not evaluated.
-- Generic interfaces may not resolve to a specific implementation.
-- Procedure bindings may not resolve completely.
-- Function-call inference is heuristic.
-- Calls through procedure pointers may not resolve.
-- Type-bound procedure calls may not resolve completely.
-- Renamed imports are simplified to their remote symbol.
-- Include files are not expanded automatically.
-- Conditional compilation may produce inactive dependencies.
-- Procedures with identical names in different scopes may be merged.
-
-For compiler-grade semantic analysis, a full Fortran parser or compiler frontend would be required.
+Use **Inspect → Analysis notices** to review unresolved references and
+unsupported source constructs. See the [parser reference](docs/parser.md)
+for build-specific scans and analysis limits.

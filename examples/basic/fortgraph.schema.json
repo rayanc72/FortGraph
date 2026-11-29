@@ -1,124 +1,87 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.org/fortgraph.schema.json",
+  "$id": "https://rayanc72.github.io/FortGraph/examples/basic/fortgraph.schema.json",
   "title": "FortGraph dependency graph",
-  "description": "JSON structure accepted by the FortGraph HTML viewer.",
   "type": "object",
-  "required": [
-    "nodes",
-    "edges"
-  ],
+  "required": ["nodes", "edges"],
   "properties": {
-    "version": {
-      "type": [
-        "integer",
-        "string"
-      ],
-      "description": "Optional FortGraph format version."
-    },
-    "nodes": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/node"
-      }
-    },
-    "edges": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/edge"
-      }
+    "version": { "enum": [2, "2", 3, "3"] },
+    "projectId": { "$ref": "#/$defs/nonEmptyString" },
+    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+    "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+  },
+  "if": {
+    "required": ["version"],
+    "properties": { "version": { "enum": [3, "3"] } }
+  },
+  "then": {
+    "properties": {
+      "nodes": { "items": { "type": "object", "required": ["kind"] } },
+      "edges": { "items": { "type": "object", "required": ["id", "kind"] } }
     }
   },
-  "additionalProperties": true,
   "$defs": {
+    "nonEmptyString": { "type": "string", "minLength": 1, "pattern": "\\S" },
     "position": {
-      "type": "object",
-      "required": [
-        "x",
-        "y"
-      ],
+      "type": ["object", "null"],
+      "required": ["x", "y"],
       "properties": {
-        "x": {
-          "type": "number"
-        },
-        "y": {
-          "type": "number"
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "site": {
+      "type": "object",
+      "required": ["file", "line"],
+      "properties": {
+        "file": { "$ref": "#/$defs/nonEmptyString" },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "diagnostic": {
+      "allOf": [
+        { "$ref": "#/$defs/site" },
+        {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "$ref": "#/$defs/nonEmptyString" },
+            "message": { "$ref": "#/$defs/nonEmptyString" }
+          }
         }
-      },
-      "additionalProperties": false
+      ]
     },
     "node": {
       "type": "object",
-      "required": [
-        "id",
-        "type",
-        "title"
-      ],
+      "required": ["id", "type", "title"],
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "type": {
-          "type": "string",
-          "enum": [
-            "module",
-            "subroutine",
-            "external"
-          ]
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1
-        },
-        "parentId": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "parentName": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "position": {
-          "$ref": "#/$defs/position"
-        }
-      },
-      "additionalProperties": true
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "identity": { "$ref": "#/$defs/nonEmptyString" },
+        "type": { "enum": ["module", "subroutine", "symbol", "external"] },
+        "kind": { "$ref": "#/$defs/nonEmptyString" },
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "parentId": { "anyOf": [{ "$ref": "#/$defs/nonEmptyString" }, { "type": "null" }] },
+        "parentName": { "type": ["string", "null"] },
+        "position": { "$ref": "#/$defs/position" },
+        "site": { "$ref": "#/$defs/site" },
+        "definitionSites": { "type": "array", "items": { "$ref": "#/$defs/site" } },
+        "declarationSites": { "type": "array", "items": { "$ref": "#/$defs/site" } },
+        "nature": { "enum": ["", "intrinsic", "non_intrinsic"] }
+      }
     },
     "edge": {
       "type": "object",
-      "required": [
-        "source",
-        "target"
-      ],
+      "required": ["source", "target"],
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string",
-          "minLength": 1
-        },
-        "target": {
-          "type": "string",
-          "minLength": 1
-        },
-        "label": {
-          "type": "string"
-        },
-        "type": {
-          "type": "string",
-          "enum": [
-            "use",
-            "contains"
-          ]
-        }
-      },
-      "additionalProperties": true
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "source": { "$ref": "#/$defs/nonEmptyString" },
+        "target": { "$ref": "#/$defs/nonEmptyString" },
+        "label": { "type": "string" },
+        "type": { "enum": ["use", "contains"] },
+        "kind": { "enum": ["contains", "submodule_of", "uses_module", "imports_symbol", "calls", "inferred_call", "generic_specific", "link"] },
+        "sites": { "type": "array", "items": { "$ref": "#/$defs/site" } }
+      }
     }
   }
 }
