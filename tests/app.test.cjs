@@ -64,6 +64,17 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
     const { window } = dom;
     try {
       const { document } = window;
+      const emptyStage = document.getElementById('stage-empty');
+      const sampleLink = document.getElementById('load-sample');
+      assert.deepEqual(JSON.parse(document.getElementById('sample-graph').textContent), sample);
+      assert.ok(emptyStage.classList.contains('is-visible'));
+      sampleLink.click();
+      assert.match(document.getElementById('appbar-meta').textContent, /6 nodes.*9 edges/s);
+      assert.equal(document.activeElement.id, 'tab-browse');
+      assert.equal(emptyStage.classList.contains('is-visible'), false);
+      window.undo();
+      assert.ok(emptyStage.classList.contains('is-visible'));
+      document.getElementById('tab-build').click();
       const input = document.getElementById('json-import');
       assert.ok(input, errors.join('\n'));
       Object.defineProperty(input, 'files', {

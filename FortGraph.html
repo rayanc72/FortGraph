@@ -175,8 +175,8 @@ body.sidebar-collapsed .collapsed-hint{display:block}
   background:var(--panel-bg-soft);backdrop-filter:blur(10px);font-size:11px;color:var(--muted-strong)}
 .leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .stage-empty{position:absolute;inset:0;display:grid;place-items:center;padding:32px;pointer-events:none;z-index:2;
-  opacity:0;transition:opacity 180ms ease}
-.stage-empty.is-visible{opacity:1}
+  visibility:hidden;opacity:0;transition:opacity 180ms ease}
+.stage-empty.is-visible{visibility:visible;opacity:1}
 .stage-empty-copy{max-width:540px;text-align:center;padding:22px 24px;border-radius:24px;
   background:rgba(255,255,255,0.02);
   border:1px solid var(--panel-border);backdrop-filter:blur(10px);box-shadow:0 16px 40px rgba(2,6,23,0.06)}
@@ -184,6 +184,12 @@ body.sidebar-collapsed .collapsed-hint{display:block}
 .stage-empty-title{font-size:clamp(20px,2.6vw,30px);line-height:1.08;letter-spacing:-.04em;font-weight:700;color:var(--text)}
 .stage-empty-body{margin-top:10px;font-size:13px;line-height:1.6;color:var(--muted-strong)}
 .stage-empty-body code{padding:2px 6px;border-radius:999px;background:var(--surface-emphasis);color:var(--text);font-family:inherit;font-weight:700}
+.stage-empty-links{display:flex;justify-content:center;flex-wrap:wrap;gap:0 12px;margin-top:8px}
+.stage-empty-links a,.sidebar-footer a{display:inline-flex;align-items:center;min-height:44px;
+  color:var(--muted-strong);font-size:13px;text-underline-offset:3px}
+.stage-empty-links a{padding:0 4px;pointer-events:auto}
+.stage-empty-links #load-sample{color:var(--accent-strong);font-weight:700}
+.stage-empty-links a:focus-visible,.sidebar-footer a:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px;border-radius:6px}
 
 /* ── Sidebar / inspector ─────────────────────────────────────────────────── */
 .sidebar{background:var(--panel-bg);display:flex;flex-direction:column;overflow:hidden;z-index:7;min-width:0;position:relative}
@@ -202,6 +208,8 @@ body.sidebar-collapsed .sidebar{border-left:none;opacity:0;pointer-events:none}
 .tab{flex:1;padding:11px 8px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:transparent;color:var(--muted)}
 .tab.on{background:var(--accent-soft);border-color:var(--item-sel-border);color:var(--text)}
 .body{flex:1;overflow-y:auto;padding:18px}
+.sidebar-footer{flex:none;border-top:1px solid var(--shell-line);padding:0 18px env(safe-area-inset-bottom,0px)}
+body.sidebar-collapsed .sidebar-footer{visibility:hidden}
 .panel-section{padding:0 0 18px;margin-bottom:18px;border-bottom:1px solid var(--shell-line)}
 .panel-section:last-child{border-bottom:none;margin-bottom:0;padding-bottom:4px}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
@@ -461,6 +469,8 @@ body.performance-mode[data-theme="light"]{
   body.sidebar-open .sidebar{transform:translateY(0)}
   .sidebar-close{display:inline-flex}
   .body{padding:16px}
+  .sidebar-footer{padding-inline:16px}
+  body:not(.sidebar-open) .sidebar-footer{visibility:hidden}
 }
 @media(max-width:680px){
   .appbar{gap:10px}
@@ -470,6 +480,11 @@ body.performance-mode[data-theme="light"]{
   .toolbar-grid{grid-template-columns:1fr 1fr}
   .summary-grid,.quick-grid{grid-template-columns:1fr}
   .row{flex-direction:column}
+}
+@media(max-width:680px) and (max-height:700px){
+  .stage-empty{align-items:end;padding:16px 12px 88px}
+  .stage-empty-copy{padding:16px 12px}
+  .stage-empty.is-visible + .control-rail{display:none}
 }
 
 .workspace-status {position:absolute;z-index:7;left:16px;right:16px;bottom:70px;width:fit-content;max-width:calc(100% - 32px);margin:0;padding:10px 14px;border:1px solid var(--panel-border-strong);border-radius:8px;background:var(--surface-raised);color:var(--text);font-size:13px}
@@ -519,6 +534,10 @@ body.performance-mode[data-theme="light"]{
         <div class="stage-empty-kicker">Graph Empty</div>
         <div class="stage-empty-title">Start with Fortran source or graph JSON.</div>
         <div class="stage-empty-body">Choose <code>Scan Project</code> above or import a graph from <code>Build</code>.</div>
+        <div class="stage-empty-links">
+          <a id="load-sample" href="?sample">Load sample graph</a>
+          <a href="https://github.com/rayanc72/FortGraph" target="_blank" rel="noopener">GitHub repository</a>
+        </div>
       </div>
     </div>
     <div class="control-rail" id="toolbar"></div>
@@ -536,6 +555,9 @@ body.performance-mode[data-theme="light"]{
     <div class="inspector-meta" id="sidebar-meta"></div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Graph workspace"></div>
     <div class="body" id="panel" role="tabpanel"></div>
+    <footer class="sidebar-footer">
+      <a href="https://github.com/rayanc72/FortGraph" target="_blank" rel="noopener">GitHub repository</a>
+    </footer>
   </aside>
 </div>
 
@@ -577,6 +599,240 @@ body.performance-mode[data-theme="light"]{
   </div>
 </dialog>
 <script type="application/json" id="source-scan-bundle"></script>
+<!-- Keep the embedded graph in sync with examples/basic/sample_project.json. -->
+<script type="application/json" id="sample-graph">
+{
+  "version": 3,
+  "projectId": "sample",
+  "nodes": [
+    {
+      "id": "module:math_utils",
+      "type": "module",
+      "kind": "module",
+      "title": "math_utils",
+      "parentId": null,
+      "parentName": null,
+      "position": {
+        "x": 120,
+        "y": 120
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 1
+      }
+    },
+    {
+      "id": "module:math_utils/function:square",
+      "type": "subroutine",
+      "kind": "function",
+      "title": "square",
+      "parentId": "module:math_utils",
+      "parentName": "math_utils",
+      "position": {
+        "x": 120,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 6
+      }
+    },
+    {
+      "id": "module:math_utils/subroutine:print_square",
+      "type": "subroutine",
+      "kind": "subroutine",
+      "title": "print_square",
+      "parentId": "module:math_utils",
+      "parentName": "math_utils",
+      "position": {
+        "x": 410,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 13
+      }
+    },
+    {
+      "id": "module:simulation",
+      "type": "module",
+      "kind": "module",
+      "title": "simulation",
+      "parentId": null,
+      "parentName": null,
+      "position": {
+        "x": 410,
+        "y": 120
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 22
+      }
+    },
+    {
+      "id": "module:simulation/subroutine:run_simulation",
+      "type": "subroutine",
+      "kind": "subroutine",
+      "title": "run_simulation",
+      "parentId": "module:simulation",
+      "parentName": "simulation",
+      "position": {
+        "x": 700,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 28
+      }
+    },
+    {
+      "id": "program:main",
+      "type": "subroutine",
+      "kind": "program",
+      "title": "main",
+      "parentId": null,
+      "parentName": null,
+      "position": {
+        "x": 990,
+        "y": 270
+      },
+      "site": {
+        "file": "examples/basic/sample_project.f90",
+        "line": 37
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:86d894f19523f7b760685100",
+      "source": "module:math_utils",
+      "target": "module:math_utils/function:square",
+      "label": "contains",
+      "kind": "contains",
+      "type": "contains",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "id": "edge:4a501a17ad8cb0738324cad0",
+      "source": "module:math_utils",
+      "target": "module:math_utils/subroutine:print_square",
+      "label": "contains",
+      "kind": "contains",
+      "type": "contains",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "id": "edge:84ad1cd41ca46f2b72f39df7",
+      "source": "module:simulation",
+      "target": "module:math_utils",
+      "label": "USE",
+      "kind": "uses_module",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "edge:19608fa05d96aa881a9a724f",
+      "source": "module:simulation",
+      "target": "module:math_utils/subroutine:print_square",
+      "label": "ONLY: print_square",
+      "kind": "imports_symbol",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 23
+        }
+      ]
+    },
+    {
+      "id": "edge:80a58d57e08d57f762d7894f",
+      "source": "module:simulation",
+      "target": "module:simulation/subroutine:run_simulation",
+      "label": "contains",
+      "kind": "contains",
+      "type": "contains",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "id": "edge:390d90c3fb117fab4fe45963",
+      "source": "module:simulation/subroutine:run_simulation",
+      "target": "module:math_utils/subroutine:print_square",
+      "label": "CALL print_square",
+      "kind": "calls",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "id": "edge:f71b116329e76bd1f42eb728",
+      "source": "program:main",
+      "target": "module:simulation",
+      "label": "USE",
+      "kind": "uses_module",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "id": "edge:b338b9ab1406edc41f938edf",
+      "source": "program:main",
+      "target": "module:simulation/subroutine:run_simulation",
+      "label": "CALL run_simulation",
+      "kind": "calls",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "id": "edge:a75aae13d73827c4b2389791",
+      "source": "program:main",
+      "target": "module:simulation/subroutine:run_simulation",
+      "label": "ONLY: run_simulation",
+      "kind": "imports_symbol",
+      "type": "use",
+      "sites": [
+        {
+          "file": "examples/basic/sample_project.f90",
+          "line": 38
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}
+</script>
 <script src="viewer/model.js"></script>
 <script src="viewer/workspace.js"></script>
 <script src="viewer/source-scan.js"></script>

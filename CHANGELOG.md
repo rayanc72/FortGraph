@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Load sample graph** opens the example directly from the empty workspace,
+  including in the offline standalone viewer.
+- The empty workspace and the right pane link to the FortGraph GitHub repository.
+
 ## 1.1.0 - 2026-11-29
 
 - **Project Scanner.** Select **Scan Project** beside the FortGraph title to

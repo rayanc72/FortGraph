@@ -21,9 +21,9 @@ and the Python runtime downloads from jsDelivr when you start a scan.
 
 ## Try the sample
 
-1. Open the viewer and save the linked sample graph as `sample_project.json`.
-2. In **Build**, choose **Import JSON** and select the file.
-3. In **Browse**, select `main`. Open **Inspect**, choose **Calls**, and click
+1. Open FortGraph and select **Load sample graph** in the empty workspace.
+   [Open the sample in FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html?sample)
+2. In **Browse**, select `main`. Open **Inspect**, choose **Calls**, and click
    **Find path**. In **Browse**, select `math_utils::print_square`. FortGraph
    highlights the route through `simulation::run_simulation`.
 

@@ -1160,6 +1160,17 @@ function importGraphData(data, refresh = false) {
     + (outcome.removedNodes ? ` Removed ${outcome.removedNodes} obsolete node(s).` : '')
     + (outcome.warnings.length ? ` ${outcome.warnings.join(' ')}` : '');
 }
+function loadSampleGraph() {
+  try {
+    const graph = JSON.parse(document.getElementById('sample-graph').textContent);
+    if (importGraphData(graph)) {
+      setTab('browse');
+      if (!sidebarCollapsed) document.getElementById('tab-browse').focus();
+    }
+  } catch (error) {
+    showWorkspaceStatus('Could not load the sample graph: ' + error.message);
+  }
+}
 async function importJSONFile(file, refresh = false) {
   if (!file) return;
   try {
@@ -1637,4 +1648,11 @@ applyTheme(theme);
 toggleSidebar(false);
 applySidebarCollapsed();
 setTimeout(()=>fitGraphToViewport(),200);
-if (new URLSearchParams(location.search).has('scan')) sourceScanDialog.showModal();
+document.getElementById('load-sample').addEventListener('click', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  loadSampleGraph();
+});
+const launchOptions = new URLSearchParams(location.search);
+if (launchOptions.has('scan')) sourceScanDialog.showModal();
+else if (launchOptions.has('sample')) loadSampleGraph();

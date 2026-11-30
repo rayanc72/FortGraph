@@ -33,8 +33,8 @@ Open the HTML directly from disk to import and explore JSON offline.
 
 ## Load a graph
 
-Open FortGraph in a desktop browser and choose **Build → Import JSON**. Start
-with the [sample graph](examples/basic/README.md) or [generate one from your
+Select **Load sample graph** in an empty workspace to explore the example.
+Use **Build → Import JSON** to open a graph [generated from your
 sources](docs/parser.md). The viewer accepts v2 and v3 graphs.
 
 - **Import JSON** adds graph data to the workspace. To combine separate
