@@ -57,8 +57,7 @@ function applyState(patch, { record = true, render = true, sync = true } = {}) {
     clearTrace();
     const nodeIds = new Set(state.customNodes.map(node => node.id));
     if (!nodeIds.has(selectedId)) selectedId = null;
-    const hidden = new Set(state.hiddenNodeIds);
-    pathSet = new Set([...pathSet].filter(id => nodeIds.has(id) && !hidden.has(id)));
+    resetPathSelection();
   }
   if (sync) syncGraph();
   if (render) renderSidebar();
@@ -77,6 +76,7 @@ function changeHistory(action) {
   cancelLayout();
   if (selectedId && !state.customNodes.some(node => node.id === selectedId)) selectedId = null;
   clearTrace();
+  resetPathSelection();
   syncGraph();
   renderSidebar();
 }
@@ -87,14 +87,15 @@ function clearAllCache() {
   if (!confirm('Clear the graph and workspace notes? You can undo this change.')) return;
   if (!applyState(workspace.fresh())) return;
   selectedId = null;
-  pathSet.clear();
+  resetPathSelection();
   clearTrace();
   setTab('build');
 }
 
-// ── Path selection mode ───────────────────────────────────────────────────────
+// ── Pathfinder and dependency analysis ────────────────────────────────────────
 let pathMode = false;
-let pathSet  = new Set(); // node IDs in current path selection
+let pathStart = null;
+let pathResult = null;
 
 let traceStart = null;
 let traceResult = null;
@@ -109,6 +110,10 @@ function clearTrace() {
 
 function analyzeDependencies(action) {
   if (!selectedId) return;
+  if (pathMode) {
+    pathMode = false;
+    resetPathSelection();
+  }
   if (action === 'path') {
     traceStart = selectedId;
     traceResult = null;
@@ -145,13 +150,49 @@ function finishTrace(id) {
 
 
 
+function resetPathSelection() {
+  pathStart = null;
+  pathResult = null;
+}
+
+function clearPath() {
+  resetPathSelection();
+  applyHighlight();
+  renderSidebar();
+}
+
 function togglePathMode() {
   pathMode = !pathMode;
   clearTrace();
-  if (!pathMode) { pathSet.clear(); selectedId = null; }
-  applyHighlight(); renderSidebar(); renderToolbar();
+  if (!pathMode) selectedId = null;
+  clearPath();
 }
-function clearPath() { pathSet.clear(); applyHighlight(); renderSidebar(); }
+
+function selectPathNode(id) {
+  if (!cy.getElementById(id).length) return;
+  if (!pathStart || pathResult?.found) {
+    pathStart = id;
+    pathResult = null;
+  } else if (id === pathStart) {
+    resetPathSelection();
+  } else {
+    const hidden = new Set(state.hiddenNodeIds);
+    const edges = hidden.size ? state.customEdges.filter(edge => !hidden.has(edge.source) && !hidden.has(edge.target))
+      : state.customEdges;
+    pathResult = model.dependencyQuery(edges, pathStart, { end: id });
+  }
+  applyHighlight();
+  renderSidebar();
+}
+
+function pathPromptText() {
+  if (!pathMode) return '';
+  if (!pathStart) return 'Pick a start node';
+  if (!pathResult) return 'Pick a destination';
+  if (!pathResult.found) return 'No directed path found. Pick another destination.';
+  const count = pathResult.edgeIds.size;
+  return `Shortest path: ${count} ${count === 1 ? 'relationship' : 'relationships'}`;
+}
 
 // ── Keyboard shortcuts ────────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
@@ -501,17 +542,16 @@ function applyHighlight() {
     mark(cy.edges().not(edges), 'dim');
   }
 
-  if (traceResult || (pathMode && pathSet.size)) {
-    const edges = traceResult
-      ? cy.edges().filter(edge => traceResult.edgeIds.has(edge.id()))
-      : cy.edges().filter(edge => pathSet.has(edge.data('source')) && pathSet.has(edge.data('target')));
-    const nodes = traceResult
-      ? cy.nodes().filter(node => traceResult.nodeIds.has(node.id())).union(edges.connectedNodes())
-      : cy.nodes().filter(node => pathSet.has(node.id()));
+  const result = pathMode ? pathResult : traceResult;
+  if (result || (pathMode && pathStart)) {
+    const edges = result ? cy.edges().filter(edge => result.edgeIds.has(edge.id())) : cy.collection();
+    const nodes = result
+      ? cy.nodes().filter(node => result.nodeIds.has(node.id())).union(edges.connectedNodes())
+      : cy.getElementById(pathStart);
     dimOthers(nodes, edges);
     mark(nodes, 'in-path');
     mark(edges, 'path-edge');
-  } else if (selectedId) {
+  } else if (!pathMode && selectedId) {
     const selected = cy.getElementById(selectedId);
     if (selected.length) {
       const edges = selected.connectedEdges();
@@ -560,8 +600,8 @@ cy.on('zoom', syncZoomUi);
 cy.on('tap','node',e=>{
   const id=e.target.id();
   if (pathMode) {
-    if (pathSet.has(id)) pathSet.delete(id); else pathSet.add(id);
-    applyHighlight(); renderSidebar(); return;
+    selectPathNode(id);
+    return;
   }
   if (traceStart) finishTrace(id);
   else clearTrace();
@@ -575,7 +615,7 @@ cy.on('tap','node',e=>{
 });
 cy.on('tap',e=>{
   if (e.target===cy) {
-    if (pathMode) { pathSet.clear(); applyHighlight(); renderSidebar(); return; }
+    if (pathMode) { clearPath(); return; }
     selectedId=null; clearTrace(); applyHighlight(); renderSidebar();
   }
 });
@@ -802,7 +842,7 @@ function graphStats(){
   const hidden = state.hiddenNodeIds.length;
   const visible = Math.max(0, total - hidden);
   const { module: modules, submodule: submodules, subroutine: subs, external, symbol: symbols } = graphIndex.types;
-  return { total, hidden, visible, modules, submodules, subs, external, symbols, edges: state.customEdges.length, path: pathSet.size };
+  return { total, hidden, visible, modules, submodules, subs, external, symbols, edges: state.customEdges.length };
 }
 
 function renderStageEmptyState() {
@@ -820,6 +860,7 @@ function renderAppChrome(){
   const perfBtn = document.getElementById('perf-btn');
   const focusBtn = document.getElementById('focus-btn');
   const pathBtn = document.getElementById('path-btn');
+  const pathPrompt = document.getElementById('path-prompt');
   const zoomLevel = cy ? cy.zoom() : 1;
   document.body.classList.toggle('focus-on', state.focusMode);
   document.body.classList.toggle('performance-mode', Boolean(state.performanceMode));
@@ -836,8 +877,9 @@ function renderAppChrome(){
   if (pathBtn) {
     pathBtn.classList.toggle('on', Boolean(pathMode));
     pathBtn.setAttribute('aria-pressed', String(pathMode));
-    pathBtn.textContent = pathMode ? `Path ${pathSet.size}` : 'Path';
   }
+  const prompt = pathPromptText();
+  if (pathPrompt.textContent !== prompt) pathPrompt.textContent = prompt;
   appMeta.innerHTML = `
     <strong>${stats.total}</strong> nodes <span class="meta-sep">|</span>
     <strong>${stats.visible}</strong> visible <span class="meta-sep">|</span>
@@ -1191,7 +1233,7 @@ async function restoreWorkspace(file) {
     if (state.customNodes.length && !confirm('Replace the current workspace with this backup? You can undo this change.')) return;
     if (applyState(restored)) {
       selectedId = null;
-      pathSet.clear();
+      resetPathSelection();
       clearTrace();
       renderSidebar();
       fitGraphToViewport();
@@ -1281,8 +1323,9 @@ function renderBrowseResults() {
     const { id, data } = node;
     const isHidden = hidden.has(id);
     const name = qualifiedTitle(node);
-    return `<div class="nli${selectedId === id ? ' sel' : ''}${pathSet.has(id) ? ' in-path' : ''}${isHidden ? ' hidden-row' : ''}">
-      <button type="button" class="nli-select" data-node-action="select" data-node-id="${esc(id)}" aria-pressed="${selectedId === id}">
+    const inPath = pathMode && (id === pathStart || pathResult?.nodeIds.has(id));
+    return `<div class="nli${selectedId === id ? ' sel' : ''}${inPath ? ' in-path' : ''}${isHidden ? ' hidden-row' : ''}">
+      <button type="button" class="nli-select" data-node-action="select" data-node-id="${esc(id)}" aria-pressed="${pathMode ? Boolean(inPath) : selectedId === id}" ${pathMode && isHidden ? 'disabled' : ''}>
         <span class="nname">${typeIcon(data.nodeType)} ${esc(name)}</span>
         <span class="ntag" title="${esc(nodeKindName(node))}">${typeInitial(data.nodeType)}</span>
       </button>
@@ -1304,10 +1347,7 @@ function renderBrowseResults() {
 function selectNodeById(id) {
   if (!graphIndex.nodes.has(id)) return;
   if (pathMode) {
-    if (pathSet.has(id)) pathSet.delete(id);
-    else pathSet.add(id);
-    applyHighlight();
-    renderSidebar();
+    selectPathNode(id);
     return;
   }
   if (traceStart) finishTrace(id);
@@ -1333,10 +1373,7 @@ function selectNodeById(id) {
 function toggleHide(id) {
   const hidden = state.hiddenNodeIds;
   const updated = hidden.includes(id) ? hidden.filter(value => value !== id) : [...hidden, id];
-  if (applyState({ hiddenNodeIds: updated })) {
-    pathSet.delete(id);
-    applyHighlight();
-  }
+  applyState({ hiddenNodeIds: updated });
 }
 function showAllNodes() { applyState({ hiddenNodeIds: [] }); }
 function clearAll() {
@@ -1344,7 +1381,7 @@ function clearAll() {
   const patch = model.cleanReferences([], [], state);
   if (!applyState({ ...patch, quickJumpIds: null, projectDiagnostics: {} })) return;
   selectedId = null;
-  pathSet.clear();
+  resetPathSelection();
   setTab('build');
 }
 
@@ -1439,11 +1476,12 @@ function renderInspectTab() {
   const customJump = Array.isArray(state.quickJumpIds);
   let html = '';
   if (pathMode) {
+    const start = graphIndex.nodes.get(pathStart);
     html += `<section class="panel-section">
-      <div class="path-banner">Path selection · ${pathSet.size} node(s)</div>
+      <div class="path-banner">Pathfinder${start ? ` · Start: ${esc(qualifiedTitle(start))}` : ''}</div>
       <div class="row">
         <button class="btn" onclick="clearPath()">Clear selection</button>
-        <button class="btn" onclick="togglePathMode()">Exit Path mode</button>
+        <button class="btn" onclick="togglePathMode()">Exit Pathfinder</button>
       </div>
     </section>`;
   }

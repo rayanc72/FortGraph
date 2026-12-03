@@ -68,8 +68,12 @@ and follows its outgoing links. **Dependents** follows incoming links.
 
 For a path between two nodes, select a starting node, click **Find path** in
 **Inspect**, then choose the destination in **Browse** or on the graph. Call
-paths through a generic interface show candidate specific procedures. The
-toolbar's **Path** mode highlights a group of nodes you select manually.
+paths through a generic interface show candidate specific procedures.
+
+Select **Pathfinder** in the toolbar, then pick a start node and a destination
+on the graph or in **Browse**. Pathfinder searches all dependency types among
+visible nodes and highlights the directed route with the fewest relationships.
+If there is no route, pick another destination.
 
 ## Keep and share a workspace
 

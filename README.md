@@ -23,9 +23,9 @@ and the Python runtime downloads from jsDelivr when you start a scan.
 
 1. Open FortGraph and select **Load sample graph** in the empty workspace.
    [Open the sample in FortGraph](https://rayanc72.github.io/FortGraph/FortGraph.html?sample)
-2. In **Browse**, select `main`. Open **Inspect**, choose **Calls**, and click
-   **Find path**. In **Browse**, select `math_utils::print_square`. FortGraph
-   highlights the route through `simulation::run_simulation`.
+2. Select **Pathfinder**, then pick `main` as the start node and
+   `math_utils::print_square` as the destination in **Browse**. FortGraph
+   highlights a two-relationship route between them.
 
 ## Scan from the command line
 

@@ -72,6 +72,45 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       assert.match(document.getElementById('appbar-meta').textContent, /6 nodes.*9 edges/s);
       assert.equal(document.activeElement.id, 'tab-browse');
       assert.equal(emptyStage.classList.contains('is-visible'), false);
+
+      const cy = window.eval('cy');
+      const main = 'program:main';
+      const runSimulation = 'module:simulation/subroutine:run_simulation';
+      const printSquare = 'module:math_utils/subroutine:print_square';
+      const selectInBrowse = id => document.querySelector(
+        `#browse-results [data-node-action="select"][data-node-id="${id}"]`,
+      ).click();
+      document.querySelector('[data-node-action="hide"][data-node-id="module:simulation"]').click();
+      const pathButton = document.getElementById('path-btn');
+      const pathPrompt = document.getElementById('path-prompt');
+      assert.equal(pathPrompt.textContent, '');
+      pathButton.click();
+      assert.equal(pathButton.textContent, 'Pathfinder');
+      assert.equal(pathButton.getAttribute('aria-pressed'), 'true');
+      assert.equal(pathPrompt.textContent, 'Pick a start node');
+      cy.getElementById(main).emit('tap');
+      assert.equal(pathPrompt.textContent, 'Pick a destination');
+      selectInBrowse(printSquare);
+      assert.equal(pathPrompt.textContent, 'Shortest path: 2 relationships');
+      assert.deepEqual(Array.from(cy.nodes('.in-path'), node => node.id()).sort(), [printSquare, runSimulation, main]);
+      assert.deepEqual(Array.from(cy.edges('.path-edge'), edge => edge.data('label')).sort(), ['CALL print_square', 'CALL run_simulation']);
+
+      cy.getElementById(runSimulation).emit('tap');
+      assert.equal(pathPrompt.textContent, 'Pick a destination');
+      selectInBrowse(main);
+      assert.equal(pathPrompt.textContent, 'No directed path found. Pick another destination.');
+      assert.equal(cy.edges('.path-edge').length, 0);
+      selectInBrowse(printSquare);
+      assert.equal(pathPrompt.textContent, 'Shortest path: 1 relationship');
+
+      cy.emit('tap');
+      assert.equal(pathPrompt.textContent, 'Pick a start node');
+      assert.equal(cy.nodes('.in-path').length, 0);
+      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+      assert.equal(pathButton.getAttribute('aria-pressed'), 'false');
+      assert.equal(pathPrompt.textContent, '');
+
+      window.undo(); // Restore the module hidden for the Pathfinder check.
       window.undo();
       assert.ok(emptyStage.classList.contains('is-visible'));
       document.getElementById('tab-build').click();
@@ -105,6 +144,11 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
         .find(button => button.textContent === 'Dependents');
       dependents.click();
       assert.match(document.getElementById('panel').textContent, /1 dependents found/);
+      const findPath = [...document.querySelectorAll('#panel button')]
+        .find(button => button.textContent === 'Find path');
+      findPath.click();
+      cy.getElementById(printSquare).emit('tap');
+      assert.match(document.getElementById('panel').textContent, /Shortest path has 1 relationship\(s\)/);
       const position = () => window.eval('JSON.stringify(cy.nodes().first().position())');
       const initialPosition = position();
       [...document.querySelectorAll('#toolbar button')].find(button => button.textContent === 'Dagre LR').click();
