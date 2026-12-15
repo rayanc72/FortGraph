@@ -82,10 +82,76 @@ If there is no route, pick another destination.
 | **Back up workspace** | Graph, notes, positions, visibility, and Quick Jump. Open it with **Restore workspace**. |
 | **Export JSON** | Graph data and recorded source locations for interchange. Import it with **Import JSON**. |
 | **Export DOT** | Graphviz input for rendering the graph in another tool. |
+| [**Export Graph**](#export-a-figure) | A PNG or JPEG image, or a vector SVG or PDF with selectable labels. |
 
 FortGraph autosaves in the browser. Use a workspace backup to move your work
 between browser profiles. Undo and redo are available for graph edits,
 including layout changes.
+
+## Export a figure
+
+Select **Export Graph** in the header. In Focus mode, the same button sits
+beside **Exit focus**. The preview updates as you change settings and shows
+the node count, edge count, and output size. You can export offline.
+
+### Try it with the sample
+
+1. Select **Load sample graph** in an empty workspace. In **Browse**, select
+   the `math_utils` module. Set **Labels** to **1.8×** for larger text.
+2. Select **Focus**, then **Export Graph**. Under **Export area**, choose
+   **Selected module and members**.
+3. Turn on **Include legend** and **Optimize layout**. The preview should
+   show `math_utils` connected to `square` and `print_square`.
+4. Choose **PNG** at **2×**, then select **Download PNG**.
+
+[See the sample export in Focus mode](assets/export-graph.png)
+
+### Choose what to include
+
+Hidden nodes stay out of every export. Select a node or complete a trace
+before opening the panel to make the corresponding options available.
+
+| Export area | What appears in the figure |
+|---|---|
+| **Entire visible graph** | All visible nodes and their relationships, including those off screen. |
+| **Current view** | The graph as framed by your current pan and zoom, with your layout preserved. |
+| **Highlighted path** or **Highlighted trace** | The nodes and relationships highlighted by Pathfinder or Inspect. FortGraph selects this area automatically after a successful trace. |
+| **Selected node** | The single node you selected. |
+| **Selected module and members** | The module you selected, or the one containing the selected procedure, along with its members. |
+| **Dependencies** or **Callers** | Outgoing dependencies or incoming calls. For a selected module, the search also starts from its members. |
+
+### Set the frame and style
+
+- **Aspect ratio** defaults to **16:9**. Choose **Fit graph** for the graph's
+  natural proportions, or select **4:3**, **1:1**, **3:4**, or **9:16**.
+  FortGraph adds space around the graph to fit the frame without stretching it.
+- **Background** defaults to **White**. Choose **Current theme** to match
+  the viewer or **Transparent** to leave the background unfilled. JPEG uses
+  white outside the rounded corners and has no transparency option.
+- **Corner radius** starts at **24 px**. Set it to **0** for square corners.
+  **Padding** starts at **32 px** and controls the space around the graph.
+- **Optimize layout** rearranges nodes and labels in the export only. It is
+  unavailable for **Current view** or a single node. Use **Include legend**,
+  **Curved edges**, and **Monochrome** to adjust the figure.
+
+### Choose a format
+
+| Format | When to use it |
+|---|---|
+| **PNG** | Save a sharp image for slides or documentation, with transparent corners. |
+| **SVG** | Resize the figure for the web or edit its vector shapes and text. |
+| **JPEG** | Share a fixed-size image when you need an opaque background. |
+| **PDF** | Print or share a vector figure with selectable text. |
+
+For PNG and JPEG, choose **1×**, **2×**, **4×**, or **Custom dimensions**.
+Enter a width or height and FortGraph calculates the other dimension. The
+limit is 8,192 pixels per side and 16 megapixels in total. Check the size
+below the preview before downloading.
+
+FortGraph uses Avenir when available. For PDF, the browser may ask for local
+font access to embed Avenir. If it cannot access Avenir, FortGraph embeds
+the bundled IBM Plex Sans font. The browser remembers your format and
+appearance settings for the next export.
 
 ## Navigate larger graphs
 

@@ -195,8 +195,9 @@ function pathPromptText() {
 }
 
 // ── Keyboard shortcuts ────────────────────────────────────────────────────────
+const graphExportDialog = document.getElementById('graph-export-dialog');
 document.addEventListener('keydown', e => {
-  if (sourceScanDialog.open) return;
+  if (sourceScanDialog.open || graphExportDialog.open) return;
   const tag = document.activeElement?.tagName;
   const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
@@ -286,7 +287,7 @@ function buildCyStyle() {
       'background-width':'24px','background-height':'24px',
       'background-position-x':'12px','background-position-y':'12px',
       'background-repeat':'no-repeat',
-      'font-family':'"IBM Plex Sans","Apple Color Emoji","Segoe UI Emoji",sans-serif',
+      'font-family':'Avenir,"Avenir Next","Apple Color Emoji","Segoe UI Emoji",sans-serif',
       'font-size':'data(fontSize)','font-weight':600, 'min-zoomed-font-size':8,
       color: perf ? (isDark ? '#ffffff' : '#000000') : '#fff8f6',
       'text-outline-width':0,
@@ -336,7 +337,7 @@ function buildCyStyle() {
       'line-opacity':0.74,
       'target-arrow-fill':'filled','arrow-scale':1.1,
       width: compact ? 1.25 : 2.1, label: compact ? '' : 'data(label)',
-      'font-size':edgeFontSize, 'min-zoomed-font-size':9, 'font-family':'"IBM Plex Mono",monospace',
+      'font-size':edgeFontSize, 'min-zoomed-font-size':9, 'font-family':'Avenir,"Avenir Next",sans-serif',
       color: edgeLabel,
       'text-background-color':edgeLblBg,
       'text-background-opacity':perf ? 0 : 0.85,
@@ -859,11 +860,13 @@ function renderAppChrome(){
   const legend = document.getElementById('legend');
   const perfBtn = document.getElementById('perf-btn');
   const focusBtn = document.getElementById('focus-btn');
+  const graphExportBtn = document.getElementById('graph-export-btn');
   const pathBtn = document.getElementById('path-btn');
   const pathPrompt = document.getElementById('path-prompt');
   const zoomLevel = cy ? cy.zoom() : 1;
   document.body.classList.toggle('focus-on', state.focusMode);
   document.body.classList.toggle('performance-mode', Boolean(state.performanceMode));
+  graphExportBtn.disabled = stats.visible === 0;
   if (perfBtn) {
     perfBtn.classList.toggle('on', Boolean(state.performanceMode));
     perfBtn.setAttribute('aria-pressed', String(state.performanceMode));
@@ -1251,7 +1254,25 @@ function exportDOT() {
   showMsg('export-msg', 'Saved fortran-deps.dot', true);
 }
 
-function dl(content,filename,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=filename;a.click();URL.revokeObjectURL(a.href);}
+function dl(content, filename, mime) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+FortGraphExportPanel.bind(graphExportDialog, {
+  snapshot: () => FortGraphExportLayout.snapshot(cy, {
+    selectedId: pathMode ? null : selectedId,
+    highlight: pathMode ? pathResult : traceResult,
+    state, theme, pathMode,
+  }),
+  selectionName: id => qualifiedTitle(graphIndex.nodes.get(id)),
+  preference, savePreference, download: dl,
+});
 
 // ── Browse tab ───────────────────────────────────────────────────────────────
 function qualifiedTitle(node) {

@@ -8,6 +8,7 @@ const path = require('node:path');
 const test = require('node:test');
 const model = require('../viewer/model.js');
 const workspace = require('../viewer/workspace.js');
+const exportLayout = require('../viewer/export-layout.js');
 const compression = require('../vendor/fflate-0.8.2.js');
 
 const root = path.resolve(__dirname, '..');
@@ -180,6 +181,25 @@ test('DOT quotes labels and uses independent IDs for same-title nodes', () => {
   assert.ok(dot.includes('calls \\"step\\"'));
   const graphviz = spawnSync('dot', ['-Tdot'], { input: dot, encoding: 'utf8' });
   if (graphviz.error?.code !== 'ENOENT') assert.equal(graphviz.status, 0, graphviz.stderr);
+});
+
+test('export moves parallel labels clear of nodes and each other without moving the workspace', () => {
+  const nodes = ['main', 'run'].map((id, index) => ({ id, x: index * 260, y: 0, width: 240, height: 100 }));
+  const edges = [edge('a', 'main', 'run'), edge('b', 'main', 'run', 'imports_symbol', 'ONLY: target')];
+  const all = { nodes, edges };
+  const before = structuredClone(all);
+  const snapshot = { areas: { all }, edgeSize: 11 };
+  const result = exportLayout.layout(snapshot, { area: 'all', curved: true }, text => text.length * 7);
+  const labels = result.edges.map(item => item.labelBox);
+  const separate = (a, b) => Math.abs(a.x - b.x) >= (a.width + b.width) / 2
+    || Math.abs(a.y - b.y) >= (a.height + b.height) / 2;
+  for (const label of labels) {
+    assert.ok(nodes.every(node => separate(node, label)));
+    assert.ok(label.y - label.height / 2 >= result.bounds.y1);
+    assert.ok(label.y + label.height / 2 <= result.bounds.y2);
+  }
+  assert.ok(separate(...labels));
+  assert.deepEqual(all, before);
 });
 
 test('directed queries use dependency relationships and find real cycles', () => {

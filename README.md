@@ -26,6 +26,20 @@ and the Python runtime downloads from jsDelivr when you start a scan.
 2. Select **Pathfinder**, then pick `main` as the start node and
    `math_utils::print_square` as the destination in **Browse**. FortGraph
    highlights a two-relationship route between them.
+3. Select **Export Graph**. The preview opens on **Highlighted path**.
+   Choose **PNG** and select **Download PNG** to save just the route.
+
+## Export a graph
+
+Select **Export Graph** in the header or beside **Exit focus** in Focus mode.
+Preview the whole visible graph, the current view, a module, or a traced path.
+The default figure has a white 16:9 background and rounded corners.
+
+Use **PNG** or **JPEG** for a fixed image size. Choose **SVG** or **PDF**
+for vector graphics with selectable labels. **Optimize layout** rearranges
+the figure without moving nodes in your workspace.
+
+[Export options and sample walkthrough](html_feature_list.md#export-a-figure) · [View the export panel](assets/export-graph.png)
 
 ## Scan from the command line
 
@@ -51,9 +65,9 @@ and Quick Jump entries for symbols that remain.
 
 ## Use it offline
 
-Download [the standalone HTML](https://github.com/rayanc72/FortGraph/releases/download/v1.1.0/FortGraph.html)
-and open it in a desktop browser to explore graph JSON offline. To build a
-standalone copy from the current checkout, run:
+Download [the v1.1.0 standalone HTML](https://github.com/rayanc72/FortGraph/releases/download/v1.1.0/FortGraph.html)
+and open it in a desktop browser to explore graph JSON offline. For a
+standalone copy that includes **Export Graph**, build from the current checkout.
 
 ```bash
 python3 scripts/build_viewer.py
@@ -81,6 +95,10 @@ Select an image to view it full size.
 **Scan Project**
 
 [![The blue Scan Project button in the FortGraph header and Project Scanner after a completed scan](assets/source-scanner.png)](assets/source-scanner.png)
+
+**Export Graph in Focus mode**
+
+[![Export Graph preview of the math_utils module and its two procedures, with a legend and a white 16:9 frame](assets/export-graph.png)](assets/export-graph.png)
 
 | Tracing a call path | Large graph overview |
 | :---: | :---: |

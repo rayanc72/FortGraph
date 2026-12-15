@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Export Graph** is available in the header and in Focus mode. Preview and
+  download PNG or JPEG images, or save SVG and PDF figures with vector shapes
+  and selectable labels. All four formats work offline.
+  [Export guide](html_feature_list.md#export-a-figure) · [Screenshot](assets/export-graph.png)
+- Export the whole visible graph or just the current view. Select a node
+  to isolate its module, dependencies, or callers. You can also export a
+  highlighted Pathfinder route or Inspect trace. **Optimize layout**
+  rearranges the figure without moving nodes in the workspace.
+- Figures default to a white 16:9 frame with rounded corners. Adjust the
+  aspect ratio, background, corner radius, padding, legend, and line style.
+  The browser remembers your format and appearance settings.
+- The viewer and graph labels use Avenir when available. PDF exports embed
+  Avenir when the browser grants access to the font and fall back to the
+  bundled IBM Plex Sans otherwise.
 - **Load sample graph** opens the example directly from the empty workspace,
   including in the offline standalone viewer.
 - The empty workspace and the right pane link to the FortGraph GitHub repository.

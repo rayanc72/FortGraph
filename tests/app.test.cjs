@@ -43,6 +43,7 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       pretendToBeVisual: true,
       virtualConsole,
       beforeParse(window) {
+        Object.assign(window, { TextEncoder, TextDecoder });
         window.matchMedia = query => ({ matches: query.includes('prefers-reduced-motion') });
         let cytoscape;
         Object.defineProperty(window, 'cytoscape', {
@@ -66,17 +67,44 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       const { document } = window;
       const emptyStage = document.getElementById('stage-empty');
       const sampleLink = document.getElementById('load-sample');
+      const exportButton = document.getElementById('graph-export-btn');
+      assert.equal(exportButton.disabled, true);
+      const settings = document.getElementById('graph-export-form').elements;
+      assert.equal(settings.background.value, 'white');
+      assert.equal(settings.aspect.value, '16:9');
+      const exporter = window.eval('FortGraphExport');
+      const drawing = { content: '', colors: { background: '#ffffff' }, legendWidth: 0 };
+      const layout = { width: 320, height: 1200, zoom: 1, bounds: { x1: 0, y1: 0 } };
+      const options = { aspect: settings.aspect.value, radius: 24, padding: 32 };
+      const frame = exporter.frame(layout, drawing, options);
+      assert.equal(frame.width * 9, frame.height * 16);
+      assert.ok(frame.height >= layout.height + 64);
+      const capped = exporter.dimensions(frame, { format: 'png', scale: '4' });
+      assert.equal(capped.limited, true);
+      assert.equal(capped.width * 9, capped.height * 16);
+      const fit = exporter.frame(layout, drawing, { ...options, aspect: 'auto' });
+      assert.equal(fit.width, 390);
+      assert.equal(fit.height, 1270);
       assert.deepEqual(JSON.parse(document.getElementById('sample-graph').textContent), sample);
       assert.ok(emptyStage.classList.contains('is-visible'));
       sampleLink.click();
       assert.match(document.getElementById('appbar-meta').textContent, /6 nodes.*9 edges/s);
       assert.equal(document.activeElement.id, 'tab-browse');
       assert.equal(emptyStage.classList.contains('is-visible'), false);
+      assert.equal(exportButton.disabled, false);
 
       const cy = window.eval('cy');
       const main = 'program:main';
       const runSimulation = 'module:simulation/subroutine:run_simulation';
       const printSquare = 'module:math_utils/subroutine:print_square';
+      const exportAreas = selectedId => window.eval(`FortGraphExportLayout.snapshot(cy, {
+        selectedId: ${JSON.stringify(selectedId)}, highlight: pathResult, pathMode, state, theme,
+      }).areas`);
+      const moduleAreas = exportAreas('module:simulation');
+      assert.deepEqual(Array.from(moduleAreas.module.nodes, node => node.id), ['module:simulation', runSimulation]);
+      assert.deepEqual(Array.from(moduleAreas.callers.nodes, node => node.id), ['module:simulation', runSimulation, main]);
+      assert.ok(moduleAreas.dependencies.edges.some(edge => edge.label === 'CALL print_square'));
+      assert.deepEqual(Array.from(exportAreas(runSimulation).callers.edges, e => e.label), ['CALL run_simulation']);
       const selectInBrowse = id => document.querySelector(
         `#browse-results [data-node-action="select"][data-node-id="${id}"]`,
       ).click();
@@ -94,6 +122,11 @@ test('standalone viewer imports offline, keeps search focused and exposes depend
       assert.equal(pathPrompt.textContent, 'Shortest path: 2 relationships');
       assert.deepEqual(Array.from(cy.nodes('.in-path'), node => node.id()).sort(), [printSquare, runSimulation, main]);
       assert.deepEqual(Array.from(cy.edges('.path-edge'), edge => edge.data('label')).sort(), ['CALL print_square', 'CALL run_simulation']);
+      const areas = exportAreas(null);
+      assert.equal(areas.all.nodes.length, 5);
+      assert.deepEqual(Array.from(areas.path.edges, e => e.label).sort(), ['CALL print_square', 'CALL run_simulation']);
+      assert.equal(areas.path.nodes.length, 3);
+      assert.equal(areas.selected, undefined);
 
       cy.getElementById(runSimulation).emit('tap');
       assert.equal(pathPrompt.textContent, 'Pick a destination');

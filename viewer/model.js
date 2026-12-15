@@ -419,7 +419,8 @@ const FortGraphModel = (() => {
   function exportDot(state, colors) {
     const quote = value => '"' + String(value).replace(/\\/g, '\\\\')
       .replace(/"/g, '\\"').replace(/\r\n?|\n/g, '\\n') + '"';
-    const lines = ['digraph fortran_deps {', '  rankdir=LR;', '  node [shape=box style=filled fontname="monospace"];'];
+    const lines = ['digraph fortran_deps {', '  rankdir=LR;', '  node [shape=box style=filled fontname="Avenir"];',
+      '  edge [fontname="Avenir"];'];
     for (const node of state.customNodes) {
       const { title, nodeType } = node.data;
       lines.push(`  ${quote(node.id)} [fillcolor=${quote(colors[nodeType] || '#aaa')} label=${quote(title + '\n(' + nodeType + ')')}];`);
@@ -450,7 +451,7 @@ const FortGraphModel = (() => {
     return owners;
   }
 
-  function dependencyQuery(edges, start, { direction = 'out', group = 'all', end, cycle = false, nodes = [] } = {}) {
+  function dependencyQuery(edges, start, { direction = 'out', group = 'all', end, cycle = false, nodes = [], members = [] } = {}) {
     const includes = group === 'calls' ? edge => ['calls', 'inferred_call', 'generic_specific'].includes(edge.kind)
       : group === 'modules' ? edge => ['uses_module', 'submodule_of'].includes(edge.kind)
         : edge => !['contains', 'link'].includes(edge.kind);
@@ -466,8 +467,8 @@ const FortGraphModel = (() => {
     }
     if (!cycle && end === start) return { nodeIds: new Set([start]), edgeIds: new Set(), found: true };
     const adjacent = groupBy(relationships, edge => edge[from]);
-    const paths = new Map([[start, null]]);
-    const queue = [start];
+    const queue = [start, ...members];
+    const paths = new Map(queue.map(id => [id, null]));
     const links = new Set();
     function pathTo(last) {
       const nodeIds = new Set([last[to]]);

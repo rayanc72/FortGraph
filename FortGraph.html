@@ -98,7 +98,7 @@ html,body{height:100%;overflow:hidden;
   background:radial-gradient(circle at top left,var(--bg-radial1),transparent 0%),
              radial-gradient(circle at bottom right,var(--bg-radial2),transparent 0%),
              var(--bg-body);
-  color:var(--text);font-family:"IBM Plex Sans","Segoe UI",Arial,sans-serif;
+  color:var(--text);font-family:Avenir,"Avenir Next","Segoe UI",Arial,sans-serif;
 }
 body.sidebar-open{overflow:hidden}
 .shell{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--sidebar-w);height:100vh;transition:grid-template-columns 180ms ease}
@@ -118,7 +118,7 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
 .appbar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;font-size:12px;line-height:1.35;color:var(--muted-strong)}
 .appbar-meta strong{font-size:12px;color:var(--text)}
 .meta-sep{opacity:.45}
-.appbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-shrink:0;min-width:0}
+.appbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-shrink:0;min-width:0;width:100%}
 .path-control{display:flex;align-items:center}
 .path-prompt{color:var(--muted-strong);font-size:12px}
 .path-prompt:not(:empty){margin-inline-start:8px}
@@ -130,7 +130,7 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
 .appbar-slider label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .appbar-slider input[type=range]{flex:1;min-width:76px}
 .appbar-slider-value{min-width:38px;text-align:right;font-size:11px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
-.app-btn,.btn,.tab,.lbtn,.tbtn,.hbtn,.scan-launch{font-family:inherit}
+button,input,select,textarea,output{font-family:inherit}
 .app-btn,.btn,.tab,.lbtn,.tbtn,.scan-launch{
   border:1px solid var(--input-border);background:var(--surface-raised);color:var(--text);
   border-radius:12px;cursor:pointer;transition:background 140ms,border-color 140ms,color 140ms,opacity 140ms
@@ -149,6 +149,15 @@ body.sidebar-collapsed .shell{grid-template-columns:minmax(0,1fr) 0}
 @media(hover:hover){.scan-launch:hover{filter:brightness(.94);box-shadow:0 4px 12px var(--accent-glow);transform:translateY(-1px)}}
 .scan-launch:active{transform:translateY(0)}
 .scan-launch:focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
+#graph-export-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:1 0 100%;
+  min-height:38px;padding:8px 16px;background:var(--accent-strong);color:var(--scan-action-text);border:0;
+  font-size:13px;letter-spacing:normal;text-transform:none;box-shadow:0 2px 8px var(--accent-glow)}
+#graph-export-btn:enabled:hover{filter:brightness(.94)}
+#graph-export-btn:focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px}
+.export-icon{position:relative;width:15px;height:15px;border-bottom:2px solid currentColor}
+.export-icon::before,.export-icon::after{content:"";position:absolute;left:50%}
+.export-icon::before{width:2px;height:10px;top:0;transform:translateX(-50%);background:currentColor}
+.export-icon::after{top:2px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateX(-50%) rotate(45deg)}
 .control-rail{position:absolute;top:18px;right:18px;display:flex;flex-direction:column;gap:12px;z-index:5;
   width:min(264px,calc(100vw - 36px))}
 .rail-panel{padding:12px;border-radius:16px;border:1px solid var(--panel-border);background:var(--panel-bg-soft);
@@ -242,13 +251,69 @@ textarea.fi{resize:vertical;min-height:84px}
 .btn-danger{color:var(--text)}
 .btn-danger:hover{border-color:var(--red);background:var(--red-soft);color:var(--red)}
 .btn-primary{background:var(--accent-soft);border-color:var(--item-sel-border);color:var(--text)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.scan-dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:20px;
+.app-btn:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.scan-dialog,.export-dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:20px;
   border:1px solid var(--panel-border-strong);border-radius:18px;background:var(--panel-bg);color:var(--text);
   box-shadow:0 18px 48px rgba(2,6,23,.26);backdrop-filter:blur(12px);overflow:auto}
-.scan-dialog::backdrop{background:rgba(2,6,23,.5)}
-.scan-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.scan-head h2{font-size:20px;letter-spacing:-.02em;line-height:1.15}
+.scan-dialog::backdrop,.export-dialog::backdrop{background:rgba(2,6,23,.5)}
+.scan-head,.export-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.scan-head h2,.export-head h2{font-size:20px;letter-spacing:-.02em;line-height:1.15}
+.export-dialog{width:min(960px,calc(100vw - 32px));padding:0;--export-action:#1565c0}
+.export-dialog label .fi{font-weight:400}
+.export-dialog[open]{animation:barIn 160ms ease}
+.export-head,.export-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0;padding:16px 22px}
+.export-content{display:grid;grid-template-columns:minmax(0,1fr) 308px;border-block:1px solid var(--panel-border)}
+.export-figure{min-width:0;display:grid;grid-template-rows:1fr auto;padding:20px;gap:12px;background:var(--surface-muted)}
+.export-preview{display:grid;place-items:center;position:relative;min-height:240px;border-radius:10px;overflow:hidden;
+  background:#f8fafc repeating-conic-gradient(#e8edf3 0 25%,transparent 0 50%) 0 0 / 20px 20px}
+.export-preview img{position:absolute;width:100%;height:100%;padding:14px;object-fit:contain}
+.export-preview[data-opaque] img{background:white}
+.export-caption,.export-status,.export-hint{font-size:12px;line-height:1.45;color:var(--muted-strong);overflow-wrap:anywhere}
+.export-caption{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.export-settings{min-width:0;padding:18px 20px;border:0;border-left:1px solid var(--panel-border);
+  font-size:12px;accent-color:var(--accent-strong);display:flex;flex-direction:column;gap:13px}
+.export-settings label{font-weight:600}
+.export-settings select,.export-settings input.fi{width:100%;min-width:0;margin-top:5px}
+.export-formats{border:0;min-width:0}
+.export-formats legend{font-weight:600;margin-bottom:6px}
+.export-choices{display:flex;gap:3px;background:var(--surface-muted);border-radius:10px;padding:3px;border:1px solid var(--input-border)}
+.export-choices label{flex:1;position:relative}
+.export-choices input{position:absolute;opacity:0;inset:0;cursor:pointer;width:100%;height:100%}
+.export-choices span{display:block;text-align:center;padding:8px 0;border-radius:7px;color:var(--muted-strong);transition:background 120ms}
+.export-choices input:checked+span{background:var(--export-action);color:white}
+.export-choices input:focus-visible+span,.export-dialog button:focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+.export-hint{margin-top:5px}
+.export-hint:empty{display:none}
+.export-appearance{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px}
+.export-dimensions:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.export-slider{display:grid;grid-template-columns:90px minmax(40px,1fr) 48px;align-items:center;gap:6px}
+.export-slider output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted-strong)}
+.export-checks{border-top:1px solid var(--panel-border);padding-top:13px;display:grid;grid-template-columns:1fr 1fr;gap:12px 8px}
+.export-checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.export-checks label:has(:disabled){opacity:.5;cursor:default}
+.export-status[data-error]{color:var(--red)}
+.export-footer .export-download{color:white;background:var(--export-action);border-color:transparent;padding:12px 18px;font-size:13px}
+.export-footer .export-download:enabled:hover{filter:brightness(1.12)}
+@media(max-width:740px){
+  .export-dialog{width:min(480px,calc(100vw - 20px));max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
+  .export-content{grid-template-columns:1fr}
+  .export-figure{padding:12px 16px;gap:8px}
+  .export-preview{min-height:clamp(130px,24dvh,230px)}
+  .export-settings{border:0;padding:14px 16px}
+  .export-head,.export-footer{padding:12px 16px}
+  .export-footer{border-top:1px solid var(--panel-border)}
+}
+@media(min-height:540px){
+  .export-dialog[open],#graph-export-form{display:flex;flex-direction:column;min-height:0}
+  .export-content{min-height:0}
+  .export-settings{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .export-figure{min-height:0}
+  .export-head,.export-footer{flex-shrink:0}
+}
+@media(max-width:740px) and (min-height:540px){
+  .export-content{grid-template-rows:auto minmax(0,1fr)}
+  .export-preview{min-height:clamp(100px,18dvh,170px)}
+}
 .scan-dialog fieldset{min-width:0;border:0}
 .scan-dialog .fi{display:block;width:100%;margin:4px 0 10px}
 .scan-choices{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
@@ -332,7 +397,9 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 /* ── Scrim / responsive ─────────────────────────────────────────────────── */
 .sidebar-scrim{display:none}
 body.focus-on .control-rail,body.focus-on .graph-key{opacity:0;pointer-events:none}
-body.focus-on .appbar{width:auto;padding:8px 10px}
+body.focus-on .appbar{width:auto;right:auto;max-width:calc(100vw - 24px);padding:8px 10px}
+body.focus-on .appbar-actions{width:auto}
+body.focus-on #graph-export-btn{flex:0 0 auto}
 body.focus-on .brand-block,
 body.focus-on .appbar-meta,
 body.focus-on .appbar-controls,
@@ -460,6 +527,7 @@ body.performance-mode[data-theme="light"]{
   .appbar-meta{max-width:none;font-size:11px}
   .appbar-slider{flex:1 1 100%}
   .app-btn.mobile-only{display:inline-flex}
+  body:not(.focus-on) #graph-export-btn{flex-basis:auto}
   .sidebar-toggle-inline,.collapsed-hint{display:none !important}
   .control-rail{top:auto;bottom:82px;left:12px;right:12px;width:auto}
   .rail-panel{padding:10px}
@@ -477,7 +545,6 @@ body.performance-mode[data-theme="light"]{
 }
 @media(max-width:680px){
   .appbar{gap:10px}
-  .appbar-actions{width:100%;justify-content:flex-start}
   .appbar-control-row{width:100%}
   .appbar-meta{max-width:none}
   .toolbar-grid{grid-template-columns:1fr 1fr}
@@ -530,6 +597,8 @@ body.performance-mode[data-theme="light"]{
           <button class="app-btn" type="button" onclick="togglePathMode()" id="path-btn">Pathfinder</button>
           <span class="path-prompt" id="path-prompt" role="status"></span>
         </div>
+        <button class="app-btn" type="button" id="graph-export-btn" aria-haspopup="dialog"
+          aria-controls="graph-export-dialog" disabled><span class="export-icon" aria-hidden="true"></span>Export Graph</button>
       </div>
       <div class="appbar-controls" id="appbar-controls"></div>
     </header>
@@ -566,6 +635,97 @@ body.performance-mode[data-theme="light"]{
     </footer>
   </aside>
 </div>
+
+<dialog id="graph-export-dialog" class="export-dialog" aria-labelledby="graph-export-title">
+  <div class="export-head">
+    <h2 id="graph-export-title">Export Graph</h2>
+    <form method="dialog"><button class="btn" type="submit">Close</button></form>
+  </div>
+  <form id="graph-export-form">
+    <div class="export-content">
+      <figure class="export-figure">
+        <div class="export-preview"><img id="export-preview" alt="Graph export preview" hidden/></div>
+        <figcaption class="export-caption">
+          <span id="export-counts"></span>
+          <span id="export-size"></span>
+        </figcaption>
+      </figure>
+      <fieldset class="export-settings">
+        <legend class="sr-only">Export settings</legend>
+        <fieldset class="export-formats">
+          <legend>Format</legend>
+          <div class="export-choices">
+            <label><input type="radio" name="format" value="png" checked/><span>PNG</span></label>
+            <label><input type="radio" name="format" value="svg"/><span>SVG</span></label>
+            <label><input type="radio" name="format" value="jpeg"/><span>JPEG</span></label>
+            <label><input type="radio" name="format" value="pdf"/><span>PDF</span></label>
+          </div>
+        </fieldset>
+        <div>
+          <label for="export-area">Export area</label>
+          <select class="fi" id="export-area" name="area" aria-describedby="export-selection">
+            <option value="all">Entire visible graph</option>
+            <option value="view">Current view</option>
+            <option value="path">Highlighted path</option>
+            <option value="selected">Selected node</option>
+            <option value="module">Selected module and members</option>
+            <option value="dependencies">Dependencies</option>
+            <option value="callers">Callers</option>
+          </select>
+          <p class="export-hint" id="export-selection"></p>
+        </div>
+        <div id="export-resolution">
+          <label for="export-scale">Resolution</label>
+          <select class="fi" id="export-scale" name="scale">
+            <option value="1">1×</option>
+            <option value="2" selected>2×</option>
+            <option value="4">4×</option>
+            <option value="custom">Custom dimensions</option>
+          </select>
+          <div class="export-dimensions" hidden>
+            <label>Width (px)<input type="number" name="width" class="fi" min="1" max="8192" required/></label>
+            <label>Height (px)<input type="number" name="height" class="fi" min="1" max="8192" required/></label>
+          </div>
+        </div>
+        <div class="export-appearance">
+          <label>Aspect ratio
+            <select class="fi" name="aspect">
+              <option value="16:9" selected>16:9</option>
+              <option value="auto">Fit graph</option>
+              <option value="4:3">4:3</option>
+              <option value="1:1">1:1</option>
+              <option value="3:4">3:4</option>
+              <option value="9:16">9:16</option>
+            </select>
+          </label>
+          <label>Background
+            <select class="fi" name="background">
+              <option value="white" selected>White</option>
+              <option value="theme">Current theme</option>
+              <option value="transparent">Transparent</option>
+            </select>
+          </label>
+        </div>
+        <label class="export-slider">Corner radius
+          <input type="range" name="radius" min="0" max="80" value="24"/><output>24 px</output>
+        </label>
+        <label class="export-slider">Padding
+          <input type="range" name="padding" min="0" max="120" value="32"/><output>32 px</output>
+        </label>
+        <div class="export-checks">
+          <label><input type="checkbox" name="legend"/>Include legend</label>
+          <label><input type="checkbox" name="mono"/>Monochrome</label>
+          <label><input type="checkbox" name="curved" checked/>Curved edges</label>
+          <label><input type="checkbox" name="optimize"/>Optimize layout</label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="export-footer">
+      <p id="graph-export-status" class="export-status" role="status"></p>
+      <button class="btn export-download" type="submit" disabled>Download PNG</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="source-scan-dialog" class="scan-dialog" aria-labelledby="source-scan-title">
   <div class="scan-head">
@@ -842,6 +1002,12 @@ body.performance-mode[data-theme="light"]{
 <script src="viewer/model.js"></script>
 <script src="viewer/workspace.js"></script>
 <script src="viewer/source-scan.js"></script>
+<script src="vendor/ibm-plex-sans-medium.js"></script>
+<script src="vendor/jspdf-4.2.1.min.js"></script>
+<script src="vendor/svg2pdf-2.9.0.min.js"></script>
+<script src="viewer/export-layout.js"></script>
+<script src="viewer/graph-export.js"></script>
+<script src="viewer/export-panel.js"></script>
 <script src="viewer/app.js"></script>
 </body>
 </html>
